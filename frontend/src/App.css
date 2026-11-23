@@ -302,6 +302,8 @@
 /* ---------- lamps ---------- */
 .lamps {
   display: grid;
+  /* minmax(0, …): long lamp names must ellipsize, not widen the column past the card */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .lamp {
