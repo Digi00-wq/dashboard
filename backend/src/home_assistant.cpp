@@ -1,5 +1,6 @@
 // Implementation of HomeAssistant (see home_assistant.h): reads HA states into the
 // Dashboard snapshot (fill_*) and calls HA services (lights, media, to-do, TTS).
+// calendar_events() also reads HA-style calendar feeds by URL (agent hub /feed/notion).
 // Entity ids come only from Config (.env).
 
 #include "home_assistant.h"
@@ -608,9 +609,13 @@ HomeAssistant::calendar_events(const std::string &entity, const std::string &sta
     for (char c : v) out += c == '+' ? std::string("%2B") : std::string(1, c);
     return out;
   };
-  auto res = http_.get(cfg_.ha_url + "/api/calendars/" + entity + "?start=" + enc(start) +
-                           "&end=" + enc(end),
-                       auth_headers_);
+  // An http(s) URL instead of an entity = HA-style calendar JSON from elsewhere (agent hub
+  // /feed/notion, Bearer HUB_FEED_TOKEN); same response format as HA's /api/calendars.
+  const bool feed = entity.rfind("http://", 0) == 0 || entity.rfind("https://", 0) == 0;
+  const std::string range = "start=" + enc(start) + "&end=" + enc(end);
+  auto res = feed ? http_.get(entity + (entity.find('?') == std::string::npos ? "?" : "&") + range,
+                              {"Authorization: Bearer " + cfg_.hub_feed_token})
+                  : http_.get(cfg_.ha_url + "/api/calendars/" + entity + "?" + range, auth_headers_);
   if (!res.ok()) {
     error = entity + ": " + (res.status ? "HTTP " + std::to_string(res.status) : res.error);
     return std::nullopt;

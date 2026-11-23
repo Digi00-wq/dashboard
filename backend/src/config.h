@@ -56,7 +56,8 @@ struct Config {
   std::string owner_user;     // whose prefs/data drive the home automations (empty = first admin)
   std::string focus_entity;   // binary_sensor.iphone_x_focus (Sleep focus ends -> morning push)
   // Arrive/leave extras (automations.cpp "presence extras")
-  std::string homework_calendar; // calendar.notion: homework + tests as events on the due day
+  std::string homework_calendar; // HA calendar entity or feed URL (agent hub /feed/notion): homework + tests on the due day
+  std::string hub_feed_token;    // HUB_FEED_TOKEN: Bearer for a homework_calendar feed URL
   std::vector<int> school_days;  // weekdays (0 = Sun .. 6 = Sat) from SCHOOL_DAYS=mon,tue
   std::string shopping_entity = "todo.shopping_list"; // pushed when leaving work
 

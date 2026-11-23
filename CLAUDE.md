@@ -16,7 +16,7 @@ Home dashboard + iOS app for one household. Home Assistant (HA) → C++ backend 
 - Logs: `docker logs dashboard` (prefixes `[Config] [Auth] [HA-WS] [Auto] …`). Health: `GET /healthz`.
 - CLI (in container: `docker compose exec dashboard dashboard_backend …`): `--create-admin|--set-password|--set-name <user> "<name>"|--list-users|--list-devices|--revoke-device <id>|--voice-preview|--backup-now|--sleep-pattern [user]|--work-place [user]`.
 - Host service `claude-bridge` (systemd, root, 127.0.0.1:8091, `scripts/claude-bridge.py`) runs `claude -p` for the iOS "Claude" tab; reads same .env.
-- Host MCP server `todo` (`scripts/todo-mcp.py`, agent guide docs/todo-for-agents.md, registered user-scope in /root/.claude.json; also CLI `add|list|lists`): agents add tasks to HA_TODO_ENTITIES lists. Reads via HA; Todoist creates (with labels) go direct to Todoist API v1 with TODOIST_API_TOKEN (HA's Todoist add_item 404s), shopping list via HA. Bridge always allows `mcp__todo`. Auto tasks: `scripts/todo-sync.py` (sync every 3 h, Claude review Sundays; systemd units in deploy/todo-*.{service,timer}, installed in /etc/systemd/system).
+- Host MCP server `todo` (`scripts/todo-mcp.py`, agent guide docs/todo-for-agents.md, registered user-scope in /root/.claude.json; also CLI `add|list|lists`): agents add tasks to HA_TODO_ENTITIES lists. Reads via HA; Todoist creates (with labels) go direct to Todoist API v1 with TODOIST_API_TOKEN (HA's Todoist add_item 404s), shopping list via HA. Bridge always allows `mcp__todo`. Auto tasks: `scripts/todo-sync.py` (exams from Notion via hub /feed/notion + calendar.schule/hausaufgaben) (sync every 3 h, Claude review Sundays; systemd units in deploy/todo-*.{service,timer}, installed in /etc/systemd/system).
 - Git: origin github.com:Digi00-wq/dashboard, branch main. `.env` is gitignored.
 
 ## Config = env vars only (`.env`, template `.env.example`, parsed in backend/src/config.cpp)
@@ -60,7 +60,7 @@ Hub approvals (approvals.h, Bearer HUB_APPROVAL_TOKEN, for agent-hub only): POST
 
 ## Presence (home/work)
 iOS geofences home (HA zone.home) + work (Collector::work_place, via GET /api/home) and Shortcuts actions (ios/HomeCollect/Shortcuts/PresenceIntents.swift, used with a "joins Wi-Fi Sunrise_1413853 / Sunrise_1413853_5G" automation) -> POST /api/presence -> Automations::presence/work_presence (debounce, home actions) -> HA. CLI check: --work-place [user].
-Presence extras (automations.cpp 3b, each a Prefs switch): Echo welcome on arrival (when room sensor sees you), room alarm while away, umbrella on morning leave, homework push evening before school (HA_HOMEWORK_CALENDAR=calendar.notion, SCHOOL_DAYS=mon,tue), shopping list (HA_SHOPPING_LIST) on leaving work.
+Presence extras (automations.cpp 3b, each a Prefs switch): Echo welcome on arrival (when room sensor sees you), room alarm while away, umbrella on morning leave, homework push evening before school (HA_HOMEWORK_CALENDAR = agent hub feed URL http://192.168.1.127:8100/feed/notion = Notion 'All Tasks' open entries, Bearer HUB_FEED_TOKEN; an HA calendar entity also works; SCHOOL_DAYS=mon,tue), shopping list (HA_SHOPPING_LIST) on leaving work.
 
 ## Dev
 `./scripts/dev-backend.sh` (build+run+watch, uses .env) · `cd frontend && npm run dev` (proxies /ws,/api to :8080) · `npm run build`. No test suite. Keep comments/README style: English code comments, German README.

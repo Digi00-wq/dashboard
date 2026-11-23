@@ -92,6 +92,7 @@ Config Config::from_env() {
   c.owner_user = env("OWNER_USER");
   c.focus_entity = env("HA_FOCUS_ENTITY");
   c.homework_calendar = env("HA_HOMEWORK_CALENDAR");
+  c.hub_feed_token = env("HUB_FEED_TOKEN");
   // "mon,tue" -> {1, 2}; unknown names are ignored. Default: Mon-Fri.
   {
     static const char *names[] = {"sun", "mon", "tue", "wed", "thu", "fri", "sat"};

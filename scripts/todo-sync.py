@@ -25,7 +25,9 @@ health, missing nightly backup.
 
 Uses scripts/todo-mcp.py (same folder) for HA/Todoist access and the dashboard
 .env (HA_URL, HA_TOKEN, TODOIST_API_TOKEN). Optional settings in .env:
-  TODO_SYNC_EXAM_CALENDARS  default calendar.notion,calendar.schule,calendar.hausaufgaben
+  TODO_SYNC_EXAM_CALENDARS  default notion,calendar.schule,calendar.hausaufgaben
+                            ("notion" = Notion 'All Tasks' via the agent hub GET /feed/notion,
+                            token /root/.config/agent-hub/token-homeserver; HUB_URL overrides the hub)
   TODO_SYNC_MAX_NEW         default 10 (new tasks per sync run)
   TODO_REVIEW_MODEL         model for the weekly review (default: claude's default)
 """
@@ -54,7 +56,9 @@ STATE_DIR = "/var/lib/todo-sync"
 STATE_FILE = os.path.join(STATE_DIR, "state.json")
 AUTO_NOTE = "\n\n(automatisch von todo-sync – wird geschlossen, sobald erledigt)"
 EXAM_CALS = [c.strip() for c in T.ENV.get(
-    "TODO_SYNC_EXAM_CALENDARS", "calendar.notion,calendar.schule,calendar.hausaufgaben").split(",") if c.strip()]
+    "TODO_SYNC_EXAM_CALENDARS", "notion,calendar.schule,calendar.hausaufgaben").split(",") if c.strip()]
+HUB_URL = T.ENV.get("HUB_URL", "http://192.168.1.127:8100").rstrip("/")
+HUB_TOKEN_FILE = "/root/.config/agent-hub/token-homeserver"
 MAX_NEW = int(T.ENV.get("TODO_SYNC_MAX_NEW", "10"))
 EXAM_RE = re.compile(r"prüfung|pruefung|klausur|\btest\b|\bexam|\bexame|\bquiz", re.I)
 DROP_WORDS_RE = re.compile(r"\b(prüfung|pruefung|klausur|test)\b", re.I)
@@ -147,7 +151,21 @@ def ha_states():
     return T.ha("GET", "/api/states") or []
 
 
+def notion_events(days):
+    """Notion 'All Tasks' (not done) as HA-style events, from the agent hub."""
+    try:
+        token = open(HUB_TOKEN_FILE).read().strip()
+        req = urllib.request.Request(f"{HUB_URL}/feed/notion?start={TODAY}&end={TODAY + dt.timedelta(days=days)}",
+                                     headers={"Authorization": "Bearer " + token})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read().decode())
+    except (OSError, ValueError) as e:
+        raise T.TodoError(f"notion feed: {e}")
+
+
 def calendar_events(entity, days):
+    if entity == "notion":
+        return notion_events(days)
     start = dt.datetime.now(dt.timezone.utc)
     end = start + dt.timedelta(days=days)
     q = f"/api/calendars/{entity}?start={start:%Y-%m-%dT%H:%M:%SZ}&end={end:%Y-%m-%dT%H:%M:%SZ}"
@@ -537,6 +555,12 @@ def snapshot():
     try:
         states = ha_states()
         snap["calendars"] = {}
+        try:
+            snap["calendars"]["Notion (All Tasks)"] = [
+                f"{event_date(e)} {e.get('summary', '')}" + (f" – {e['description'][:120]}" if e.get("description") else "")
+                for e in notion_events(30)[:40]]
+        except T.TodoError as e:
+            snap["calendars"]["Notion (All Tasks)"] = [str(e)]
         for s in states:
             if s["entity_id"].startswith("calendar.") and s["state"] != "unavailable":
                 try:
@@ -596,7 +620,7 @@ Rules:
 - At most 5 new tasks; zero is fine. Quality over quantity. Never duplicate an open task (also not reworded).
 - Automatic rules already handle (don't add these): HA updates/repairs/broken integrations/unavailable
   entities, server disk/apt/reboot/failed units/crashed containers, dashboard health/backups, and
-  "Für X lernen" tasks for exams in calendar.notion/schule/hausaufgaben. Currently firing: see
+  "Für X lernen" tasks for exams in Notion and calendar.schule/hausaufgaben. Currently firing: see
   auto_rules_currently_firing.
 - Good finds: preparation for calendar events (birthdays -> gift, appointments, school deadlines that
   aren't exams, ambiguous entries worth checking), stale projects needing a decision, low batteries.
