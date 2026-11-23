@@ -11,6 +11,8 @@ Todoist lists are created directly via the Todoist API v1, in the project
 whose name matches the list's HA friendly name (Inbox -> inbox project).
 Non-Todoist lists (e.g. todo.shopping_list) and setups without the token
 use HA's todo.add_item.
+complete_todo / update_todo / delete_todo / find_todo (task named by title) are
+used by the agent hub (copied there as hub/todo_mcp.py), not by this stdio server.
 
 Two ways to use it (Python standard library only):
   * MCP stdio server (no arguments) - registered for Claude Code on the host:
@@ -211,6 +213,124 @@ def list_todos(list_name=None):
         due = it.get("due")
         lines.append(f"- {it.get('summary', '')}" + (f" (due {due})" if due else ""))
     return "\n".join(lines)
+
+
+# ------------------------------------------------- complete / update / delete
+# Todoist lists: Todoist API v1 directly (like add_todo); other lists: HA todo services.
+# A task is named by its title: exact match (case-insensitive) first, else a unique substring.
+
+def _match(items, task, title):
+    t = (task or "").strip().lower()
+    if not t:
+        raise TodoError("task is empty (give the task title)")
+    exact = [i for i in items if title(i).strip().lower() == t]
+    if len(exact) == 1:
+        return exact[0]
+    part = exact or [i for i in items if t in title(i).lower()]
+    if len(part) == 1:
+        return part[0]
+    if not part:
+        raise TodoError(f"no open task matching '{task}'")
+    raise TodoError(f"'{task}' matches several tasks: " + "; ".join(title(i) for i in part[:8]))
+
+
+def _todoist_task(entity, task):
+    friendly = ha_state(entity).get("attributes", {}).get("friendly_name", entity)
+    pid, cursor, items = todoist_project_id(friendly), None, []
+    for _ in range(10):
+        q = f"/tasks?project_id={pid}&limit=200" + (f"&cursor={cursor}" if cursor else "")
+        resp = http_json("Todoist", TODOIST_API + q, TODOIST_TOKEN) or {}
+        items += resp.get("results", [])
+        cursor = resp.get("next_cursor")
+        if not cursor:
+            break
+    return _match(items, task, lambda i: i.get("content", ""))
+
+
+def _ha_item(entity, task):
+    resp = ha("POST", "/api/services/todo/get_items?return_response",
+              {"entity_id": entity, "status": "needs_action"})
+    items = (resp or {}).get("service_response", {}).get(entity, {}).get("items", [])
+    return _match(items, task, lambda i: i.get("summary", ""))
+
+
+def _todoist(entity):
+    return bool(TODOIST_TOKEN) and is_todoist(entity)
+
+
+def complete_todo(task, list_name=None):
+    entity = resolve_list(list_name)
+    if _todoist(entity):
+        t = _todoist_task(entity, task)
+        http_json("Todoist", f"{TODOIST_API}/tasks/{t['id']}/close", TODOIST_TOKEN, "POST")
+        return f"Completed '{t['content']}' ({entity})"
+    it = _ha_item(entity, task)
+    ha("POST", "/api/services/todo/update_item", {"entity_id": entity, "item": it["uid"], "status": "completed"})
+    return f"Completed '{it['summary']}' ({entity})"
+
+
+def update_todo(task, list_name=None, content=None, due=None, description=None, labels=None):
+    """Change title/due/description/labels of an open task. due 'none' removes the date."""
+    entity = resolve_list(list_name)
+    content, due = (content or "").strip()[:500], (due or "").strip()
+    if due and due.lower() != "none" and not (DATE_RE.match(due) or DATETIME_RE.match(due)):
+        raise TodoError("due must be YYYY-MM-DD, YYYY-MM-DDTHH:MM or 'none'")
+    if isinstance(labels, str):
+        labels = [labels]
+    if _todoist(entity):
+        t = _todoist_task(entity, task)
+        body = {}
+        if content:
+            body["content"] = content
+        if due.lower() == "none":
+            body["due_string"] = "no date"
+        elif DATE_RE.match(due):
+            body["due_date"] = due
+        elif due:
+            body["due_string"], body["due_lang"] = due.replace("T", " "), "en"
+        if description is not None and description != "":
+            body["description"] = description[:2000]
+        if labels is not None:
+            body["labels"] = [l.strip() for l in labels if l and l.strip()][:10]
+        if not body:
+            raise TodoError("nothing to change")
+        http_json("Todoist", f"{TODOIST_API}/tasks/{t['id']}", TODOIST_TOKEN, "POST", body)
+        return f"Updated '{t['content']}' ({entity}): " + ", ".join(body)
+    if labels:
+        raise TodoError("labels need a Todoist list")
+    it = _ha_item(entity, task)
+    data = {"entity_id": entity, "item": it["uid"]}
+    if content:
+        data["rename"] = content
+    if DATE_RE.match(due):
+        data["due_date"] = due
+    elif due and due.lower() != "none":
+        data["due_datetime"] = due.replace("T", " ")
+    if description:
+        data["description"] = description[:2000]
+    if len(data) == 2:
+        raise TodoError("nothing to change")
+    ha("POST", "/api/services/todo/update_item", data)
+    return f"Updated '{it['summary']}' ({entity})"
+
+
+def find_todo(task, list_name=None):
+    """Title of the open task that `task` refers to (for confirmations before deleting)."""
+    entity = resolve_list(list_name)
+    if _todoist(entity):
+        return _todoist_task(entity, task)["content"]
+    return _ha_item(entity, task)["summary"]
+
+
+def delete_todo(task, list_name=None):
+    entity = resolve_list(list_name)
+    if _todoist(entity):
+        t = _todoist_task(entity, task)
+        http_json("Todoist", f"{TODOIST_API}/tasks/{t['id']}", TODOIST_TOKEN, "DELETE")
+        return f"Deleted '{t['content']}' ({entity})"
+    it = _ha_item(entity, task)
+    ha("POST", "/api/services/todo/remove_item", {"entity_id": entity, "item": it["uid"]})
+    return f"Deleted '{it['summary']}' ({entity})"
 
 
 # ---------------------------------------------------------------- MCP (stdio)
