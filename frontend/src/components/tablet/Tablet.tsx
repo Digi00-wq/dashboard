@@ -1,6 +1,8 @@
 // Tablet mode shell (enabled per device via tablet.ts, chosen in App.tsx): touch-first layout with
 // an M3 navigation rail (landscape, e.g. docked) or a bottom navigation bar (portrait, in hand),
-// horizontal swipe between pages, screen wake lock. Pages reuse the normal cards
+// horizontal swipe between pages, screen wake lock. Style "paper" (tablet.ts) restyles it via the
+// .tablet.paper rules in tablet.css: warm paper colours, wide sidebar, serif headlines.
+// Pages reuse the normal cards
 // (Lamps, MediaCard, Tasks, ServerCard ...) plus Today (Briefing.tsx) and Assistant (Assistant.tsx).
 // Live data comes from the same connection as the normal dashboard (connection.ts).
 
@@ -9,7 +11,7 @@ import { can, me } from "../../auth";
 import { dashboard, status } from "../../connection";
 import { clock, longDate } from "../../format";
 import { t, type Key } from "../../i18n";
-import { keepAwake, setTabletMode } from "../../tablet";
+import { keepAwake, setTabletMode, setTabletStyle, tabletStyle } from "../../tablet";
 import { AccountMenu } from "../AccountMenu";
 import { Icon, type IconName } from "../Icon";
 import { Lamps } from "../Lamps";
@@ -20,6 +22,11 @@ import { Tasks } from "../Tasks";
 import { Card, Empty } from "../Card";
 import { Assistant } from "./Assistant";
 import { Today } from "./Briefing";
+import "@fontsource/inter-tight/400.css";
+import "@fontsource/inter-tight/500.css";
+import "@fontsource/inter-tight/600.css";
+import "@fontsource/newsreader/400.css";
+import "@fontsource/newsreader/600.css";
 import "./tablet.css";
 
 type Page = "today" | "home" | "tasks" | "homelab" | "assistant";
@@ -86,7 +93,7 @@ export function Tablet() {
   const online = () => status() === "online";
 
   return (
-    <div class="tablet">
+    <div class="tablet" classList={{ paper: tabletStyle() === "paper" }}>
       <nav class="tablet-nav" aria-label="Seiten">
         <div class="tablet-nav-clock title-large">{clock(now())}</div>
         <For each={pages()}>
@@ -109,7 +116,12 @@ export function Tablet() {
           <AccountMenu
             onManageUsers={() => setTabletMode(false)}
             onOverview={() => setTabletMode(false)}
-            extra={{ label: t("normalView"), icon: "open_in_full", onClick: () => setTabletMode(false) }}
+            extras={[
+              tabletStyle() === "paper"
+                ? { label: t("styleMaterial"), icon: "light_mode", onClick: () => setTabletStyle("material") }
+                : { label: t("stylePaper"), icon: "newspaper", onClick: () => setTabletStyle("paper") },
+              { label: t("normalView"), icon: "open_in_full", onClick: () => setTabletMode(false) },
+            ]}
           />
         </div>
       </nav>
@@ -117,7 +129,10 @@ export function Tablet() {
       <main class="tablet-page" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <header class="tablet-page-header">
           <h1 class="headline-small">{t(`tab:${current()}` as Key) as string}</h1>
-          <span class="body-large variant">{longDate(now())}</span>
+          <span class="body-large variant">
+            {longDate(now())}
+            <Show when={tabletStyle() === "paper"}> · {clock(now())}</Show>
+          </span>
         </header>
         <Show
           when={dashboard()}

@@ -1,7 +1,7 @@
 // Account button in the header: user name, change password, manage users + system overview (admins),
-// an optional extra entry (switch normal/tablet layout, see tablet.ts), logout.
+// optional extra entries (switch normal/tablet layout and tablet style, see tablet.ts), logout.
 
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { api, ApiError } from "../api";
 import { logout, me } from "../auth";
 import { errorText, t } from "../i18n";
@@ -11,7 +11,7 @@ import { Icon, type IconName } from "./Icon";
 export function AccountMenu(props: {
   onManageUsers: () => void;
   onOverview: () => void;
-  extra?: { label: string; icon: IconName; onClick: () => void };
+  extras?: { label: string; icon: IconName; onClick: () => void }[];
 }) {
   const [open, setOpen] = createSignal(false);
   const [pwDialog, setPwDialog] = createSignal(false);
@@ -55,14 +55,14 @@ export function AccountMenu(props: {
               {t("systemOverview")}
             </button>
           </Show>
-          <Show when={props.extra}>
+          <For each={props.extras ?? []}>
             {(x) => (
-              <button role="menuitem" class="menu-item body-large" onClick={() => (setOpen(false), x().onClick())}>
-                <Icon name={x().icon} size={20} />
-                {x().label}
+              <button role="menuitem" class="menu-item body-large" onClick={() => (setOpen(false), x.onClick())}>
+                <Icon name={x.icon} size={20} />
+                {x.label}
               </button>
             )}
-          </Show>
+          </For>
           <button role="menuitem" class="menu-item body-large" onClick={() => (setOpen(false), setPwDialog(true))}>
             <Icon name="key" size={20} />
             {t("changePassword")}

@@ -217,3 +217,159 @@
   .tablet-page:has(.assistant) { height: auto; }
   .tablet-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ======================================================================
+   Style "paper" (tablet.ts tabletStyle): layout of a calm sidebar app with
+   the colours of a Swiss newspaper - warm paper, ink, one red accent;
+   Inter Tight for UI, Newsreader (serif) for headlines. Overrides the M3
+   tokens so the reused cards follow automatically.
+   ====================================================================== */
+.tablet.paper {
+  --paper-accent: #c8261b;
+  --md-primary: #1d1b18;
+  --md-on-primary: #f7f4ee;
+  --md-primary-container: #e8e2d5;
+  --md-on-primary-container: #1d1b18;
+  --md-secondary: #57534a;
+  --md-secondary-container: #e6e0d3;
+  --md-on-secondary-container: #2a2722;
+  --md-tertiary-container: #ebe3cf;
+  --md-on-tertiary-container: #3b3526;
+  --md-surface: #f4f1ea;
+  --md-on-surface: #141311;
+  --md-on-surface-variant: #57534a;
+  --md-surface-container-lowest: #fbf9f4;
+  --md-surface-container-low: #f4f1ea;
+  --md-surface-container: #ece7dc;
+  --md-surface-container-high: #e4dece;
+  --md-surface-container-highest: #dcd5c3;
+  --md-outline: #8a8478;
+  --md-outline-variant: #d3ccbd;
+  --md-shape-xl: 12px;
+  --md-shape-l: 10px;
+  --md-shape-m: 8px;
+  font-family: "Inter Tight", Roboto, system-ui, sans-serif;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+}
+@media (prefers-color-scheme: dark) {
+  .tablet.paper {
+    --paper-accent: #ff7a6b;
+    --md-primary: #ece7dd;
+    --md-on-primary: #171614;
+    --md-primary-container: #34312c;
+    --md-on-primary-container: #ece7dd;
+    --md-secondary: #b3ac9f;
+    --md-secondary-container: #2f2c27;
+    --md-on-secondary-container: #e6e0d3;
+    --md-tertiary-container: #36322a;
+    --md-on-tertiary-container: #ebe3cf;
+    --md-surface: #171614;
+    --md-on-surface: #ece7dd;
+    --md-on-surface-variant: #b3ac9f;
+    --md-surface-container-lowest: #121110;
+    --md-surface-container-low: #171614;
+    --md-surface-container: #201e1b;
+    --md-surface-container-high: #2a2824;
+    --md-surface-container-highest: #34312c;
+    --md-outline: #7c766b;
+    --md-outline-variant: #3a3732;
+  }
+}
+
+/* cards: flat, hairline border instead of tinted fills */
+.tablet.paper .card,
+.tablet.paper .card.weather {
+  background: transparent;
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--md-shape-xl);
+}
+.tablet.paper .card-header .title-medium,
+.tablet.paper .card h2 {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* page header: serif headline, small caps date */
+.tablet.paper .tablet-page-header {
+  border-bottom: 2px solid var(--md-on-surface);
+  padding-bottom: 10px;
+}
+.tablet.paper .tablet-page-header h1 {
+  font-family: Newsreader, Georgia, serif;
+  font-size: 36px;
+  line-height: 40px;
+  font-weight: 600;
+}
+.tablet.paper .tablet-page-header .body-large {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* today: no coloured block - a newspaper lead */
+.tablet.paper .today-hero {
+  background: transparent;
+  color: var(--md-on-surface);
+  border: 0;
+  border-radius: 0;
+  padding: 4px 0 18px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.tablet.paper .today-hero .variant { color: var(--md-on-surface-variant); }
+.tablet.paper .today-clock {
+  color: var(--paper-accent);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.tablet.paper .today-hero h2 {
+  font-family: Newsreader, Georgia, serif;
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 600;
+}
+.tablet.paper .today-hero p { font-size: 18px; line-height: 28px; max-width: 760px; }
+.tablet.paper .today-chips { gap: 0 20px; }
+.tablet.paper .today-chip {
+  height: auto;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  font-weight: 500;
+}
+.tablet.paper .today-chip.error { background: none; color: var(--paper-accent); }
+.tablet.paper .today-chip .icon { color: var(--paper-accent); }
+.tablet.paper .today-tasks li .icon { color: var(--paper-accent); }
+
+/* assistant bubbles */
+.tablet.paper .assistant-msg { border-radius: 14px; }
+.tablet.paper .assistant-msg.assistant { background: var(--md-surface-container); }
+
+/* landscape: wide sidebar with labels (portrait keeps the bottom bar) */
+@media (min-width: 901px), (min-width: 761px) and (orientation: landscape) {
+  .tablet.paper { --rail: 216px; }
+  .tablet.paper .tablet-nav {
+    align-items: stretch;
+    gap: 2px;
+    padding-left: calc(14px + env(safe-area-inset-left));
+    padding-right: 14px;
+    background: transparent;
+    border-right: 1px solid var(--md-outline-variant);
+  }
+  .tablet.paper .tablet-nav-clock { display: none; }
+  .tablet.paper .tablet-nav { padding-top: calc(24px + env(safe-area-inset-top)); }
+  .tablet.paper .tablet-nav-item {
+    flex-direction: row;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 10px;
+    border-radius: var(--md-shape-m);
+  }
+  .tablet.paper .tablet-nav-item .label-medium { font-size: 15px; line-height: 20px; font-weight: 500; letter-spacing: 0; }
+  .tablet.paper .tablet-nav-indicator { width: auto; height: auto; border-radius: 0; background: none !important; }
+  .tablet.paper .tablet-nav-item.active { background: var(--md-surface-container); }
+  .tablet.paper .tablet-nav-item.active .tablet-nav-indicator { color: var(--paper-accent); }
+  .tablet.paper .tablet-nav-end { flex-direction: row; justify-content: space-between; padding: 0 10px; }
+}

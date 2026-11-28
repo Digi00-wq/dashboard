@@ -2,7 +2,8 @@
 // device, `?mode=normal` turns it off. Remembered in localStorage so a kiosk browser keeps it
 // without the query string. In tablet mode the page links public/manifest-tablet.webmanifest
 // (start_url /?mode=tablet), because iOS home-screen apps start at the manifest's start_url and
-// don't share Safari's localStorage. Read by App.tsx to pick the shell.
+// don't share Safari's localStorage. Read by App.tsx to pick the shell. Also holds the tablet
+// style per device: "material" (default) or "paper" (warm newspaper look, tablet.css).
 
 import { createSignal } from "solid-js";
 
@@ -57,4 +58,27 @@ export function keepAwake(): () => void {
     document.removeEventListener("visibilitychange", onVis);
     lock?.release().catch(() => {});
   };
+}
+
+// Visual style of the tablet layout, remembered per device.
+export type TabletStyle = "material" | "paper";
+const STYLE_KEY = "dashboard.tabletStyle";
+const [tabletStyle, setStyleSignal] = createSignal<TabletStyle>(
+  (() => {
+    try {
+      return localStorage.getItem(STYLE_KEY) === "paper" ? "paper" : "material";
+    } catch {
+      return "material";
+    }
+  })(),
+);
+export { tabletStyle };
+
+export function setTabletStyle(s: TabletStyle) {
+  setStyleSignal(s);
+  try {
+    localStorage.setItem(STYLE_KEY, s);
+  } catch {
+    /* only for this session */
+  }
 }

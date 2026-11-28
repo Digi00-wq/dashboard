@@ -106,7 +106,7 @@ function Home() {
           <AccountMenu
             onManageUsers={() => setView("admin")}
             onOverview={() => setView("overview")}
-            extra={{ label: t("tabletView"), icon: "open_in_full", onClick: () => setTabletMode(true) }}
+            extras={[{ label: t("tabletView"), icon: "open_in_full", onClick: () => setTabletMode(true) }]}
           />
         </div>
       </header>

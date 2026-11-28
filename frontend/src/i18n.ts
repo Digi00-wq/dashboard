@@ -268,6 +268,8 @@ const dict = {
   // tablet mode
   normalView: { de: "Normale Ansicht", en: "Normal view" },
   tabletView: { de: "Tablet-Ansicht", en: "Tablet view" },
+  stylePaper: { de: "Stil: Papier", en: "Style: Paper" },
+  styleMaterial: { de: "Stil: Material", en: "Style: Material" },
   "tab:today": { de: "Heute", en: "Today" },
   "tab:home": { de: "Zuhause", en: "Home" },
   "tab:tasks": { de: "Aufgaben", en: "Tasks" },
