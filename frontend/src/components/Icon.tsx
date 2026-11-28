@@ -66,6 +66,20 @@ import campaign from "@material-symbols/svg-400/rounded/campaign.svg?raw";
 import send from "@material-symbols/svg-400/rounded/send.svg?raw";
 import badge from "@material-symbols/svg-400/rounded/badge.svg?raw";
 
+import home from "@material-symbols/svg-400/rounded/home.svg?raw";
+import today from "@material-symbols/svg-400/rounded/today.svg?raw";
+import checklist from "@material-symbols/svg-400/rounded/checklist.svg?raw";
+import dns from "@material-symbols/svg-400/rounded/dns.svg?raw";
+import smart_toy from "@material-symbols/svg-400/rounded/smart_toy.svg?raw";
+import newspaper from "@material-symbols/svg-400/rounded/newspaper.svg?raw";
+import calendar_month from "@material-symbols/svg-400/rounded/calendar_month.svg?raw";
+import school from "@material-symbols/svg-400/rounded/school.svg?raw";
+import add from "@material-symbols/svg-400/rounded/add.svg?raw";
+import stop from "@material-symbols/svg-400/rounded/stop.svg?raw";
+import mic from "@material-symbols/svg-400/rounded/mic.svg?raw";
+import memory from "@material-symbols/svg-400/rounded/memory.svg?raw";
+import hard_drive from "@material-symbols/svg-400/rounded/hard_drive.svg?raw";
+
 // Name -> raw SVG. Add an import above and an entry here to use a new icon.
 const icons = {
   badge,
@@ -134,6 +148,19 @@ const icons = {
   keyboard_arrow_down,
   task_alt,
   tune,
+  home,
+  today,
+  checklist,
+  dns,
+  smart_toy,
+  newspaper,
+  calendar_month,
+  school,
+  add,
+  stop,
+  mic,
+  memory,
+  hard_drive,
 };
 export type IconName = keyof typeof icons;
 

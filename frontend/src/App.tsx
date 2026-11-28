@@ -1,5 +1,6 @@
 // Root component. Flow: refreshMe() -> logged out: <Login/>, logged in: connect() live data and
-// show <Home/> (header + dashboard grid, or the admin user editor).
+// show <Home/> (header + dashboard grid, or the admin user editor), or the touch layout
+// <Tablet/> when tablet mode is on for this device (tablet.ts, ?mode=tablet).
 // Each card is shown only if the user has its permission (can(...)); the server also filters data.
 
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
@@ -23,6 +24,8 @@ import { Room } from "./components/Room";
 import { ServerCard } from "./components/ServerCard";
 import { Tasks } from "./components/Tasks";
 import { WeatherCard } from "./components/WeatherCard";
+import { Tablet } from "./components/tablet/Tablet";
+import { setTabletMode, tabletMode } from "./tablet";
 import "./App.css";
 
 // Card permissions; when the user has all of them the grid uses the fixed 3x3 desktop layout.
@@ -47,7 +50,9 @@ export default function App() {
       }
     >
       <Show when={me()} fallback={<Login />}>
-        <Home />
+        <Show when={tabletMode()} fallback={<Home />}>
+          <Tablet />
+        </Show>
       </Show>
     </Show>
   );
@@ -98,7 +103,11 @@ function Home() {
           <Show when={can("announce") && dashboard()?.voiceAvailable}>
             <AnnounceButton />
           </Show>
-          <AccountMenu onManageUsers={() => setView("admin")} onOverview={() => setView("overview")} />
+          <AccountMenu
+            onManageUsers={() => setView("admin")}
+            onOverview={() => setView("overview")}
+            extra={{ label: t("tabletView"), icon: "open_in_full", onClick: () => setTabletMode(true) }}
+          />
         </div>
       </header>
 
