@@ -1,4 +1,5 @@
-// Night mode for the tablet (Tablet.tsx): between 22:00 and 06:00, after one minute without a
+// Night mode for the tablet (Tablet.tsx): during the night hours set on the Settings page
+// (tablet.ts nightFrom/nightTo, default 22-06, can be switched off), after one minute without a
 // touch, a black screen with a dim clock and the next alarm covers the dashboard (bedside clock).
 // A tap hides it again for the next minute of inactivity.
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
@@ -6,6 +7,7 @@ import { dashboard } from "../../connection";
 import { clock } from "../../format";
 import { t } from "../../i18n";
 import { Icon } from "../Icon";
+import { nightEnabled, nightFrom, nightTo } from "../../tablet";
 
 const IDLE_MS = 60_000;
 
@@ -21,8 +23,10 @@ export function NightMode(props: { now: number }) {
     });
   });
   const night = () => {
+    if (!nightEnabled()) return false;
     const h = new Date(props.now).getHours();
-    return h >= 22 || h < 6;
+    const from = nightFrom(), to = nightTo();
+    return from > to ? h >= from || h < to : h >= from && h < to;
   };
   const show = () => night() && props.now - lastTouch() > IDLE_MS;
   const alarm = () => dashboard()?.glance?.nextAlarm;

@@ -42,6 +42,18 @@ export function Today(props: { now: number }) {
   const time = (e: { start: string; allDay: boolean }) =>
     e.allDay ? t("allDay") : new Date(e.start).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
   const items = () => news()?.sections.find((x) => x.key === section())?.items ?? [];
+  // Switching news tabs: the card never shrinks (it keeps the height of the tallest tab seen,
+  // so the page can't jump when a shorter list comes in), the new list fades in and the card
+  // scrolls smoothly to its top.
+  let newsEl: HTMLElement | undefined;
+  let tallest = 0;
+  const pick = (key: string) => {
+    if (key === section() || !newsEl) return setSection(key);
+    tallest = Math.max(tallest, newsEl.offsetHeight);
+    newsEl.style.minHeight = `${tallest}px`;
+    setSection(key);
+    requestAnimationFrame(() => newsEl?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   return (
     <div class="tablet-grid today">
@@ -131,13 +143,13 @@ export function Today(props: { now: number }) {
         </Show>
       </Card>
 
-      <section class="card today-news">
+      <section class="card today-news" ref={newsEl}>
         <header class="card-header">
           <h2 class="title-medium">News</h2>
           <div class="today-news-tabs" role="tablist">
             <For each={news()?.sections ?? []}>
               {(sec) => (
-                <button role="tab" aria-selected={section() === sec.key} classList={{ selected: section() === sec.key }} class="label-large" onClick={() => setSection(sec.key)}>
+                <button role="tab" aria-selected={section() === sec.key} classList={{ selected: section() === sec.key }} class="label-large" onClick={() => pick(sec.key)}>
                   {sec.title}
                 </button>
               )}
@@ -145,19 +157,25 @@ export function Today(props: { now: number }) {
           </div>
         </header>
         <Show when={news()} fallback={<Empty>{t("newsEmpty")}</Empty>}>
-          <Show when={section() === "ch" && news()?.summary}>
-            <p class="today-news-summary body-large">{news()?.summary}</p>
+          <Show when={section()} keyed>
+            {(key) => (
+              <div class="news-anim" data-section={key}>
+                <Show when={section() === "ch" && news()?.summary}>
+                  <p class="today-news-summary body-large">{news()?.summary}</p>
+                </Show>
+                <ol class="today-news-list">
+                  <For each={items()}>
+                    {(n) => (
+                      <li>
+                        <a href={n.url} target="_blank" rel="noopener noreferrer" class="body-large">{n.title}</a>
+                        <span class="body-small variant">{n.source}</span>
+                      </li>
+                    )}
+                  </For>
+                </ol>
+              </div>
+            )}
           </Show>
-          <ol class="today-news-list">
-            <For each={items()}>
-              {(n) => (
-                <li>
-                  <a href={n.url} target="_blank" rel="noopener noreferrer" class="body-large">{n.title}</a>
-                  <span class="body-small variant">{n.source}</span>
-                </li>
-              )}
-            </For>
-          </ol>
         </Show>
       </section>
     </div>

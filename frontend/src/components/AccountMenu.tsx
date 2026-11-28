@@ -81,7 +81,7 @@ export function AccountMenu(props: {
 }
 
 // Dialog to change the own password (POST /api/me/password).
-function PasswordDialog(props: { onClose: () => void }) {
+export function PasswordDialog(props: { onClose: () => void }) {
   const [current, setCurrent] = createSignal("");
   const [next, setNext] = createSignal("");
   const [repeat, setRepeat] = createSignal("");

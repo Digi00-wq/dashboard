@@ -4,7 +4,8 @@
 // (start_url /?mode=tablet), because iOS home-screen apps start at the manifest's start_url and
 // don't share Safari's localStorage. Read by App.tsx to pick the shell. Also holds the tablet
 // style per device: "paper" (default, warm newspaper look, tablet.css) or "material", and
-// whether the sidebar is collapsed to icons.
+// whether the sidebar is collapsed to icons, plus the per-device options of the Settings page
+// (components/tablet/Settings.tsx): night mode on/off and hours, keep screen awake, swipe, start page.
 
 import { createSignal } from "solid-js";
 
@@ -105,3 +106,33 @@ export function setNavCollapsed(v: boolean) {
     /* only for this session */
   }
 }
+
+// Generic per-device setting stored as JSON in localStorage.
+function stored<T>(key: string, fallback: T): [() => T, (v: T) => void] {
+  let initial = fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw !== null) initial = JSON.parse(raw) as T;
+  } catch {
+    /* default */
+  }
+  const [get, set] = createSignal<T>(initial);
+  return [
+    get,
+    (v: T) => {
+      set(() => v);
+      try {
+        localStorage.setItem(key, JSON.stringify(v));
+      } catch {
+        /* only for this session */
+      }
+    },
+  ];
+}
+
+export const [nightEnabled, setNightEnabled] = stored("dashboard.tablet.night", true);
+export const [nightFrom, setNightFrom] = stored("dashboard.tablet.nightFrom", 22); // hour
+export const [nightTo, setNightTo] = stored("dashboard.tablet.nightTo", 6); // hour
+export const [wakeLockOn, setWakeLockOn] = stored("dashboard.tablet.wakeLock", true);
+export const [swipeOn, setSwipeOn] = stored("dashboard.tablet.swipe", true);
+export const [startPage, setStartPage] = stored<string>("dashboard.tablet.startPage", "last"); // "last" or a page id

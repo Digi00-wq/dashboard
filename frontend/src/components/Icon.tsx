@@ -83,6 +83,7 @@ import hard_drive from "@material-symbols/svg-400/rounded/hard_drive.svg?raw";
 import menu from "@material-symbols/svg-400/rounded/menu.svg?raw";
 import menu_open from "@material-symbols/svg-400/rounded/menu_open.svg?raw";
 import edit_square from "@material-symbols/svg-400/rounded/edit_square.svg?raw";
+import settings from "@material-symbols/svg-400/rounded/settings.svg?raw";
 // Name -> raw SVG. Add an import above and an entry here to use a new icon.
 const icons = {
   badge,
@@ -167,6 +168,7 @@ const icons = {
   menu,
   menu_open,
   edit_square,
+  settings,
 };
 export type IconName = keyof typeof icons;
 

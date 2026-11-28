@@ -9,13 +9,12 @@
 // (Homelab.tsx), Media quick start (MediaStart.tsx) and Assistant (Assistant.tsx).
 // Live data comes from the same connection as the normal dashboard (connection.ts).
 
-import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { can, me } from "../../auth";
 import { dashboard, status } from "../../connection";
 import { clock, longDate } from "../../format";
 import { t, type Key } from "../../i18n";
-import { keepAwake, navCollapsed, setNavCollapsed, setTabletMode, setTabletStyle, tabletStyle } from "../../tablet";
-import { AccountMenu } from "../AccountMenu";
+import { keepAwake, navCollapsed, setNavCollapsed, startPage, swipeOn, tabletStyle, wakeLockOn } from "../../tablet";
 import { Icon, type IconName } from "../Icon";
 import { Lamps } from "../Lamps";
 import { Room } from "../Room";
@@ -25,6 +24,7 @@ import { Homelab } from "./Homelab";
 import { MediaStart } from "./MediaStart";
 import { PaperHome } from "./PaperHome";
 import { NightMode } from "./NightMode";
+import { Settings } from "./Settings";
 import { Scenes } from "./Scenes";
 import { TabletTasks } from "./TabletTasks";
 import { Today } from "./Briefing";
@@ -36,7 +36,7 @@ import "@fontsource/newsreader/500.css";
 import "@fontsource/newsreader/600.css";
 import "./tablet.css";
 
-type Page = "today" | "home" | "tasks" | "homelab" | "assistant";
+type Page = "today" | "home" | "tasks" | "homelab" | "assistant" | "settings";
 
 // Pages in rail order; a page is only listed if the user may see something on it.
 const PAGES: { id: Page; icon: IconName; visible: () => boolean }[] = [
@@ -59,10 +59,18 @@ export function Tablet() {
     }
   })();
   const pages = () => PAGES.filter((p) => p.visible());
-  const [page, setPageSignal] = createSignal<Page>(saved ?? "today");
-  const current = () => (pages().some((p) => p.id === page()) ? page() : "today");
+  const first = startPage() === "last" ? (saved ?? "today") : (startPage() as Page);
+  const [page, setPageSignal] = createSignal<Page>(first === "settings" ? "today" : first);
+  const current = () => (page() === "settings" || pages().some((p) => p.id === page()) ? page() : "today");
+  // Slide direction of the last page change (CSS animation in tablet.css).
+  const [dir, setDir] = createSignal<"next" | "prev" | "none">("none");
+  let main: HTMLElement | undefined;
   const setPage = (p: Page) => {
+    const list = pages().map((x) => x.id as Page);
+    const a = list.indexOf(current()), b = list.indexOf(p);
+    setDir(a < 0 || b < 0 ? "none" : b > a ? "next" : "prev");
     setPageSignal(p);
+    main?.scrollTo({ top: 0 });
     try {
       localStorage.setItem(PAGE_KEY, p);
     } catch {
@@ -72,28 +80,45 @@ export function Tablet() {
 
   onMount(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
+    onCleanup(() => clearInterval(timer));
+  });
+  createEffect(() => {
+    if (!wakeLockOn()) return;
     const release = keepAwake();
-    onCleanup(() => (clearInterval(timer), release()));
+    onCleanup(release);
   });
 
-  // Horizontal swipe = previous/next page. Ignored on controls (sliders, inputs) and when the
-  // gesture is mostly vertical (scrolling).
-  let start: { x: number; y: number; t: number } | null = null;
+  // Horizontal swipe = previous/next page. The page follows the finger (with resistance) and
+  // slides in from the side. Ignored on controls (sliders, inputs, [data-noswipe]) and when the
+  // gesture is mostly vertical (scrolling). Can be switched off in Settings.
+  let start: { x: number; y: number; t: number; axis?: "x" | "y" } | null = null;
+  const [drag, setDrag] = createSignal(0);
+  const neighbour = (dx: number) => {
+    const list = pages();
+    const i = list.findIndex((p) => p.id === current());
+    return i < 0 ? undefined : list[i + (dx < 0 ? 1 : -1)];
+  };
   const onTouchStart = (e: TouchEvent) => {
     const el = e.target as HTMLElement;
-    if (e.touches.length !== 1 || el.closest("input, textarea, select, [data-noswipe]")) return (start = null);
+    if (!swipeOn() || e.touches.length !== 1 || el.closest("input, textarea, select, [data-noswipe]")) return (start = null);
     start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  };
+  const onTouchMove = (e: TouchEvent) => {
+    if (!start) return;
+    const dx = e.touches[0].clientX - start.x;
+    const dy = e.touches[0].clientY - start.y;
+    if (!start.axis && Math.hypot(dx, dy) > 12) start.axis = Math.abs(dx) > Math.abs(dy) * 1.3 ? "x" : "y";
+    if (start.axis === "x") setDrag(dx * (neighbour(dx) ? 0.45 : 0.15)); // stiff at the ends
   };
   const onTouchEnd = (e: TouchEvent) => {
     if (!start) return;
     const dx = e.changedTouches[0].clientX - start.x;
-    const dy = e.changedTouches[0].clientY - start.y;
-    const fast = Date.now() - start.t < 600;
+    const horizontal = start.axis === "x";
+    const fast = Date.now() - start.t < 400;
     start = null;
-    if (!fast || Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    const list = pages();
-    const i = list.findIndex((p) => p.id === current());
-    const next = list[i + (dx < 0 ? 1 : -1)];
+    setDrag(0);
+    if (!horizontal || (Math.abs(dx) < 120 && !(fast && Math.abs(dx) > 50))) return;
+    const next = neighbour(dx);
     if (next) setPage(next.id);
   };
 
@@ -128,24 +153,35 @@ export function Tablet() {
           )}
         </For>
         <div class="tablet-nav-end">
-          <div class="tablet-user">
-            <span class={`tablet-dot ${online() ? "ok" : "error"}`} title={online() ? t("connected") : t("offline")} />
-            <span class="tablet-user-status label-medium variant">{online() ? t("connected") : t("offline")}</span>
-          </div>
-          <AccountMenu
-            onManageUsers={() => setTabletMode(false)}
-            onOverview={() => setTabletMode(false)}
-            extras={[
-              tabletStyle() === "paper"
-                ? { label: t("styleMaterial"), icon: "light_mode", onClick: () => setTabletStyle("material") }
-                : { label: t("stylePaper"), icon: "newspaper", onClick: () => setTabletStyle("paper") },
-              { label: t("normalView"), icon: "open_in_full", onClick: () => setTabletMode(false) },
-            ]}
-          />
+          <button
+            class="tablet-account"
+            classList={{ active: current() === "settings" }}
+            aria-label={t("settings")}
+            title={t("settings")}
+            onClick={() => setPage("settings")}
+          >
+            <span class="tablet-avatar">{(me()?.name ?? "?").slice(0, 1).toUpperCase()}</span>
+            <span class="tablet-account-text">
+              <span class="label-large">{me()?.name}</span>
+              <span class="tablet-user-status label-medium variant">
+                <span class={`tablet-dot ${online() ? "ok" : "error"}`} />
+                {online() ? t("connected") : t("offline")}
+              </span>
+            </span>
+            <Icon name="settings" size={20} class="tablet-account-gear" />
+          </button>
         </div>
       </nav>
 
-      <main class="tablet-page" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <main
+        class="tablet-page"
+        ref={main}
+        data-dir={dir()}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={() => ((start = null), setDrag(0))}
+      >
         <header class="tablet-page-header">
           <h1 class="headline-small">{t(`tab:${current()}` as Key) as string}</h1>
           <span class="body-large variant">
@@ -163,7 +199,13 @@ export function Tablet() {
           }
         >
           {(d) => (
+            <Show when={current()} keyed>
+              {(pg) => (
+            <div class="page-anim" data-page={pg} classList={{ dragging: drag() !== 0 }} style={{ transform: drag() ? `translateX(${drag()}px)` : undefined }}>
             <Switch>
+              <Match when={current() === "settings"}>
+                <Settings pages={pages()} />
+              </Match>
               <Match when={current() === "today"}>
                 <Today now={now()} />
               </Match>
@@ -209,6 +251,9 @@ export function Tablet() {
                 <Assistant />
               </Match>
             </Switch>
+            </div>
+              )}
+            </Show>
           )}
         </Show>
       </main>
