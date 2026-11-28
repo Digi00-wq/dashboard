@@ -246,7 +246,7 @@
 /* ======================================================================
    Style "paper" (tablet.ts tabletStyle): layout of a calm sidebar app with
    the colours of a Swiss newspaper - warm paper, ink, one red accent;
-   one serif font (Newsreader) everywhere. Overrides the M3 tokens so the reused
+   Newsreader (serif) for headings and the whole Today page, Inter Tight for the rest. Overrides the M3 tokens so the reused
    cards follow automatically.
    ====================================================================== */
 .tablet.paper {
@@ -273,8 +273,8 @@
   --md-shape-xl: 12px;
   --md-shape-l: 10px;
   --md-shape-m: 8px;
-  font-family: Newsreader, Georgia, "Times New Roman", serif;
-  font-variant-numeric: lining-nums tabular-nums;
+  --paper-serif: Newsreader, Georgia, "Times New Roman", serif;
+  font-family: "Inter Tight", Roboto, system-ui, sans-serif;
   background: var(--md-surface);
   color: var(--md-on-surface);
 }
@@ -459,8 +459,8 @@
 .prio.p2 { color: #c77100; }
 .prio.p3 { color: #246fe0; }
 .tablet.paper .prio.p1 { color: var(--paper-accent); }
-.ttasks-group.overdue .card-header .title-medium { color: var(--md-error); }
-.tablet.paper .ttasks-group.overdue .card-header .title-medium { color: var(--paper-accent); }
+.ttasks-group.g-overdue .card-header .title-medium { color: var(--md-error); }
+.tablet.paper .ttasks-group.g-overdue .card-header .title-medium { color: var(--paper-accent); }
 
 /* ---------- homelab ---------- */
 .homelab { display: flex; flex-direction: column; gap: 16px; }
@@ -493,11 +493,58 @@
   .tablet-columns, .ttasks-groups { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* paper: controls inherit the serif font too; slightly larger since serif text reads smaller */
+/* paper fonts: serif for headings and the entire Today page, sans for the rest */
 .tablet.paper button,
 .tablet.paper input,
 .tablet.paper textarea,
 .tablet.paper select { font-family: inherit; }
-.tablet.paper .body-medium { font-size: 15px; }
-.tablet.paper .body-small,
-.tablet.paper .label-medium { font-size: 13px; }
+.tablet.paper .tablet-page-header h1,
+.tablet.paper .card-header h2,
+.tablet.paper .phome-title,
+.tablet.paper .today {
+  font-family: var(--paper-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.tablet.paper .card-header h2 { font-size: 18px; }
+.tablet.paper .today .body-medium { font-size: 15px; }
+.tablet.paper .today .body-small,
+.tablet.paper .today .label-medium { font-size: 13px; }
+
+/* ---------- paper home ---------- */
+.phome { display: flex; flex-direction: column; gap: 28px; }
+.phome-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.phome-title { margin: 0; font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
+.phome-head p { margin: 2px 0 0; }
+.phome-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  border: 1px solid var(--md-outline);
+}
+.phome-all:active { background: var(--md-surface-container); }
+.phome-lamps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.phome-lamp { display: flex; flex-direction: column; gap: 10px; }
+.phome-lamp-tile {
+  display: grid;
+  grid-template-columns: 1fr;
+  justify-items: start;
+  gap: 4px;
+  min-height: 132px;
+  padding: 16px 18px;
+  border-radius: var(--md-shape-xl);
+  border: 1px solid var(--md-outline-variant);
+  text-align: left;
+  transition: background 200ms var(--md-ease), color 200ms var(--md-ease);
+}
+.phome-lamp-icon { margin-bottom: auto; color: var(--md-on-surface-variant); }
+.phome-lamp-name { font-size: 19px; line-height: 24px; font-weight: 600; margin-top: 18px; }
+.phome-lamp-state { color: var(--md-on-surface-variant); }
+.phome-lamp.on .phome-lamp-tile { background: var(--md-primary); color: var(--md-on-primary); border-color: var(--md-primary); }
+.phome-lamp.on .phome-lamp-state { color: color-mix(in srgb, var(--md-on-primary) 70%, transparent); }
+.phome-lamp.on .phome-lamp-icon:not([style*="color"]) { color: var(--md-on-primary); }
+.phome-lamp.off .phome-lamp-tile { opacity: 0.5; }
+.phome-slider { width: 100%; accent-color: var(--md-primary); min-height: 32px; }
+.phome-music-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 14px; align-items: start; }

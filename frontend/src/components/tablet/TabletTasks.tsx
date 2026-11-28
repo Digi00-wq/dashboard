@@ -66,7 +66,7 @@ export function TabletTasks(props: { todo?: Todoist; now: number }) {
           <div class="ttasks-groups">
             <For each={groups()}>
               {(g) => (
-                <section class={`card ttasks-group ${g.key}`}>
+                <section class={`card ttasks-group g-${g.key}`}>
                   <header class="card-header">
                     <h2 class="title-medium">{g.title}</h2>
                     <span class="badge label-medium">{g.list.length}</span>

@@ -1,7 +1,8 @@
 // Tablet mode shell (enabled per device via tablet.ts, chosen in App.tsx): touch-first layout with
 // an M3 navigation rail (landscape, e.g. docked) or a bottom navigation bar (portrait, in hand),
 // horizontal swipe between pages, screen wake lock. Style "paper" (tablet.ts) restyles it via the
-// .tablet.paper rules in tablet.css: warm paper colours, serif font, wide sidebar (collapsible).
+// .tablet.paper rules in tablet.css: warm paper colours, serif headings (whole Today page serif),
+// wide sidebar (collapsible); the Home page then uses PaperHome.tsx.
 // Pages reuse the normal cards
 // (Lamps, MediaCard, Room ...) plus Today (Briefing.tsx), Tasks (TabletTasks.tsx), Homelab
 // (Homelab.tsx), Media quick start (MediaStart.tsx) and Assistant (Assistant.tsx).
@@ -21,8 +22,12 @@ import { isActive, MediaCard } from "../MediaCard";
 import { Assistant } from "./Assistant";
 import { Homelab } from "./Homelab";
 import { MediaStart } from "./MediaStart";
+import { PaperHome } from "./PaperHome";
 import { TabletTasks } from "./TabletTasks";
 import { Today } from "./Briefing";
+import "@fontsource/inter-tight/400.css";
+import "@fontsource/inter-tight/500.css";
+import "@fontsource/inter-tight/600.css";
 import "@fontsource/newsreader/400.css";
 import "@fontsource/newsreader/500.css";
 import "@fontsource/newsreader/600.css";
@@ -158,6 +163,9 @@ export function Tablet() {
             <Switch>
               <Match when={current() === "today"}>
                 <Today now={now()} />
+              </Match>
+              <Match when={current() === "home" && tabletStyle() === "paper"}>
+                <PaperHome d={d()} now={now()} />
               </Match>
               <Match when={current() === "home"}>
                 <div class="tablet-columns">
