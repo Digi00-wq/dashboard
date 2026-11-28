@@ -246,7 +246,7 @@
 /* ======================================================================
    Style "paper" (tablet.ts tabletStyle): layout of a calm sidebar app with
    the colours of a Swiss newspaper - warm paper, ink, one red accent;
-   one font (Inter Tight) everywhere. Overrides the M3 tokens so the reused
+   one serif font (Newsreader) everywhere. Overrides the M3 tokens so the reused
    cards follow automatically.
    ====================================================================== */
 .tablet.paper {
@@ -273,7 +273,8 @@
   --md-shape-xl: 12px;
   --md-shape-l: 10px;
   --md-shape-m: 8px;
-  font-family: "Inter Tight", Roboto, system-ui, sans-serif;
+  font-family: Newsreader, Georgia, "Times New Roman", serif;
+  font-variant-numeric: lining-nums tabular-nums;
   background: var(--md-surface);
   color: var(--md-on-surface);
 }
@@ -491,3 +492,12 @@
 @media (max-width: 760px), (orientation: portrait) and (max-width: 900px) {
   .tablet-columns, .ttasks-groups { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* paper: controls inherit the serif font too; slightly larger since serif text reads smaller */
+.tablet.paper button,
+.tablet.paper input,
+.tablet.paper textarea,
+.tablet.paper select { font-family: inherit; }
+.tablet.paper .body-medium { font-size: 15px; }
+.tablet.paper .body-small,
+.tablet.paper .label-medium { font-size: 13px; }

@@ -1,7 +1,7 @@
 // Tablet mode shell (enabled per device via tablet.ts, chosen in App.tsx): touch-first layout with
 // an M3 navigation rail (landscape, e.g. docked) or a bottom navigation bar (portrait, in hand),
 // horizontal swipe between pages, screen wake lock. Style "paper" (tablet.ts) restyles it via the
-// .tablet.paper rules in tablet.css: warm paper colours, wide sidebar (collapsible to icons).
+// .tablet.paper rules in tablet.css: warm paper colours, serif font, wide sidebar (collapsible).
 // Pages reuse the normal cards
 // (Lamps, MediaCard, Room ...) plus Today (Briefing.tsx), Tasks (TabletTasks.tsx), Homelab
 // (Homelab.tsx), Media quick start (MediaStart.tsx) and Assistant (Assistant.tsx).
@@ -23,9 +23,9 @@ import { Homelab } from "./Homelab";
 import { MediaStart } from "./MediaStart";
 import { TabletTasks } from "./TabletTasks";
 import { Today } from "./Briefing";
-import "@fontsource/inter-tight/400.css";
-import "@fontsource/inter-tight/500.css";
-import "@fontsource/inter-tight/600.css";
+import "@fontsource/newsreader/400.css";
+import "@fontsource/newsreader/500.css";
+import "@fontsource/newsreader/600.css";
 import "./tablet.css";
 
 type Page = "today" | "home" | "tasks" | "homelab" | "assistant";
