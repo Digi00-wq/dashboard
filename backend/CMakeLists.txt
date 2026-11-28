@@ -87,6 +87,7 @@ add_executable(dashboard_backend
     src/automations.cpp
     src/backup.cpp
     src/system_stats.cpp
+    src/proxmox.cpp
     ${PROTO_SRCS}
     ${PROTO_HDRS}
 )

@@ -80,6 +80,9 @@ import mic from "@material-symbols/svg-400/rounded/mic.svg?raw";
 import memory from "@material-symbols/svg-400/rounded/memory.svg?raw";
 import hard_drive from "@material-symbols/svg-400/rounded/hard_drive.svg?raw";
 
+import menu from "@material-symbols/svg-400/rounded/menu.svg?raw";
+import menu_open from "@material-symbols/svg-400/rounded/menu_open.svg?raw";
+import edit_square from "@material-symbols/svg-400/rounded/edit_square.svg?raw";
 // Name -> raw SVG. Add an import above and an entry here to use a new icon.
 const icons = {
   badge,
@@ -161,6 +164,9 @@ const icons = {
   mic,
   memory,
   hard_drive,
+  menu,
+  menu_open,
+  edit_square,
 };
 export type IconName = keyof typeof icons;
 

@@ -83,16 +83,26 @@ export function Assistant() {
     const id = job();
     if (id) api("POST", `/api/claude/jobs/${id}/cancel`).catch(() => {});
   };
+  // Starts a fresh conversation (clears the chat and forgets the Claude session).
   const reset = () => {
     if (job()) return;
     setMessages([]);
     setSession(undefined);
+    setInput("");
   };
 
   return (
     <section class="card assistant">
       <Show when={me()?.admin} fallback={<p class="body-large variant">{t("assistantNoPerm")}</p>}>
         <Show when={enabled() !== false} fallback={<p class="body-large variant">{t("assistantOff")}</p>}>
+          <Show when={messages().length > 0}>
+            <div class="assistant-bar">
+              <button type="button" class="text-button label-large" onClick={reset} disabled={!!job()}>
+                <Icon name="edit_square" size={18} />
+                {t("assistantNew")}
+              </button>
+            </div>
+          </Show>
           <div class="assistant-list" ref={list}>
             <Show when={messages().length === 0}>
               <p class="assistant-hint body-large variant">
@@ -117,9 +127,6 @@ export function Assistant() {
             </Show>
           </div>
           <form class="assistant-input" onSubmit={submit}>
-            <button type="button" class="icon-button" title={t("assistantNew")} onClick={reset} disabled={!!job()}>
-              <Icon name="add" />
-            </button>
             <textarea
               class="body-large"
               rows={1}

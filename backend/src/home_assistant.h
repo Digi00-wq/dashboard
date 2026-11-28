@@ -110,6 +110,15 @@ private:
   std::vector<std::string> auth_headers_;
 
   std::map<std::string, std::string> todo_names_;
+  // Todoist priority + labels by task id (= HA todo uid), refreshed every 5 min when
+  // TODOIST_API_TOKEN is set.
+  struct TodoistMeta {
+    uint32_t priority = 0;
+    std::vector<std::string> labels;
+  };
+  std::map<std::string, TodoistMeta> todoist_meta_;
+  std::chrono::steady_clock::time_point next_todoist_{};
+  void refresh_todoist_meta(std::vector<std::string> &errors);
   std::optional<std::array<double, 3>> home_zone_;
   std::chrono::steady_clock::time_point home_zone_fetched_{}; // entity -> friendly name
   std::optional<bool> sun_below_;

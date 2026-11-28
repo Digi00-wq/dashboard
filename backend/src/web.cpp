@@ -175,7 +175,10 @@ dash::Dashboard filter(const dash::Dashboard &full, uint32_t mask) {
     d.clear_light();
   }
   if (!(mask & auth::TASKS)) d.clear_todoist();
-  if (!(mask & auth::MEDIA)) d.mutable_glance()->clear_media();
+  if (!(mask & auth::MEDIA)) {
+    d.mutable_glance()->clear_media();
+    d.clear_media_favorites();
+  }
   if (!(mask & auth::HEALTH)) {
     d.clear_phone();
     d.clear_sleep();
@@ -183,6 +186,7 @@ dash::Dashboard filter(const dash::Dashboard &full, uint32_t mask) {
   }
   if (!(mask & auth::SERVER)) {
     d.clear_server();
+    d.clear_homelab();
     d.mutable_glance()->clear_network();
   }
   if (!(mask & auth::ADMIN_VIEW)) d.clear_errors();

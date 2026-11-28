@@ -24,7 +24,11 @@ public:
   HttpResponse post(const std::string &url, const std::string &body,
                     const std::vector<std::string> &headers = {});
 
+  // Skip TLS certificate checks (only for LAN hosts with self-signed certs, e.g. Proxmox).
+  void set_insecure(bool v) { insecure_ = v; }
+
 private:
+  bool insecure_ = false;
   HttpResponse perform(const std::string &url, const std::string *body,
                        const std::vector<std::string> &headers);
   void *curl_;

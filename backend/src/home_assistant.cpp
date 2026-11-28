@@ -277,6 +277,8 @@ void HomeAssistant::fill_todo(dash::Dashboard &out,
     }
   }
 
+  refresh_todoist_meta(errors);
+
   // One call returns the open items of every list.
   std::string err;
   json data = {{"entity_id", cfg_.todo_entities}, {"status", "needs_action"}};
@@ -299,6 +301,10 @@ void HomeAssistant::fill_todo(dash::Dashboard &out,
         if (i.contains("due") && i["due"].is_string()) t.set_due(i["due"]);
         if (i.contains("description") && i["description"].is_string())
           t.set_description(i["description"]);
+        if (auto m = todoist_meta_.find(t.uid()); m != todoist_meta_.end()) {
+          t.set_priority(m->second.priority);
+          for (const auto &l : m->second.labels) t.add_labels(l);
+        }
         tasks.push_back(std::move(t));
       }
       // Tasks with a due date first (earliest first), then the rest.
@@ -313,6 +319,43 @@ void HomeAssistant::fill_todo(dash::Dashboard &out,
       errors.push_back(entity + ": unexpected response");
     }
   }
+}
+
+// Priority and labels are not part of HA's todo items: read them from the Todoist API
+// (all active tasks, paginated) and match by id.
+void HomeAssistant::refresh_todoist_meta(std::vector<std::string> &errors) {
+  if (cfg_.todoist_token.empty()) return;
+  auto now = std::chrono::steady_clock::now();
+  if (now < next_todoist_) return;
+  next_todoist_ = now + std::chrono::minutes(5);
+  std::map<std::string, TodoistMeta> meta;
+  std::string cursor;
+  for (int page = 0; page < 20; ++page) {
+    std::string url = "https://api.todoist.com/api/v1/tasks?limit=200";
+    if (!cursor.empty()) url += "&cursor=" + cursor;
+    auto res = http_.get(url, {"Authorization: Bearer " + cfg_.todoist_token});
+    if (!res.ok()) {
+      errors.push_back("todoist: " + (res.status ? "HTTP " + std::to_string(res.status) : res.error));
+      return; // keep the previous data
+    }
+    try {
+      json j = json::parse(res.body);
+      for (const auto &t : j.at("results")) {
+        TodoistMeta m;
+        m.priority = t.value("priority", 1);
+        if (t.contains("labels") && t["labels"].is_array())
+          for (const auto &l : t["labels"])
+            if (l.is_string()) m.labels.push_back(l.get<std::string>());
+        meta[t.value("id", "")] = std::move(m);
+      }
+      cursor = j.contains("next_cursor") && j["next_cursor"].is_string() ? j["next_cursor"].get<std::string>() : "";
+    } catch (const std::exception &) {
+      errors.push_back("todoist: unexpected response");
+      return;
+    }
+    if (cursor.empty()) break;
+  }
+  todoist_meta_ = std::move(meta);
 }
 
 // One Lamp per HA_LIGHT_ENTITIES entry (name = friendly_name).
@@ -549,6 +592,22 @@ bool HomeAssistant::media_command(const dash::MediaCommand &cmd,
     service = "shuffle_set";
     data["shuffle"] = cmd.shuffle();
     break;
+  case dash::MediaCommand::PLAY_MEDIA: {
+    // Only Spotify URIs from the favorites list or a playlist/album/track/artist link.
+    const std::string &id = cmd.media_id();
+    if (id.rfind("spotify:", 0) != 0 || id.size() > 100) {
+      error = "invalid media id";
+      return false;
+    }
+    if (!cmd.source().empty()) {
+      json src = {{"entity_id", cmd.entity_id()}, {"source", cmd.source()}};
+      if (!call_service("media_player", "select_source", src, false, error)) return false;
+    }
+    service = "play_media";
+    data["media_content_id"] = id;
+    data["media_content_type"] = id.rfind("spotify:track:", 0) == 0 ? "music" : "playlist";
+    break;
+  }
   default: break;
   }
   return call_service("media_player", service, data, false, error).has_value();

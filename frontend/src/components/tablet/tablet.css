@@ -57,6 +57,29 @@
   gap: 16px;
 }
 .tablet-nav-end .account-name { display: none; }
+.tablet-nav-end .account-button {
+  width: 44px;
+  height: 44px;
+  max-width: none;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+  background: none;
+}
+.tablet-nav-end .account-avatar { width: 36px; height: 36px; font-size: 15px; }
+.tablet-user { display: flex; align-items: center; gap: 8px; }
+.tablet-user-status { display: none; }
+.tablet-nav-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--md-on-surface-variant);
+}
+.tablet-nav-toggle:active { background: color-mix(in srgb, var(--md-on-surface) 12%, transparent); }
+.tablet.collapsed:not(.paper) .tablet-nav-item .label-medium { display: none; }
+.tablet.collapsed:not(.paper) { --rail: 76px; }
 .tablet-nav-end .menu { left: 0; right: auto; top: auto; bottom: calc(100% + 8px); }
 .tablet-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--md-outline); }
 .tablet-dot.ok { background: #2e7d32; }
@@ -208,8 +231,10 @@
     gap: 0;
     padding: 12px env(safe-area-inset-right) calc(12px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
   }
-  .tablet-nav-clock { display: none; }
+  .tablet-nav-clock,
+  .tablet-nav-toggle { display: none; }
   .tablet-nav-item { min-height: 56px; }
+  .tablet.collapsed .tablet-nav-item .label-medium { display: inline; }
   .tablet-nav-end { margin: 0; flex-direction: row; }
   .tablet-nav-end .tablet-dot { display: none; }
   .tablet-nav-end .menu { right: 0; left: auto; }
@@ -221,8 +246,8 @@
 /* ======================================================================
    Style "paper" (tablet.ts tabletStyle): layout of a calm sidebar app with
    the colours of a Swiss newspaper - warm paper, ink, one red accent;
-   Inter Tight for UI, Newsreader (serif) for headlines. Overrides the M3
-   tokens so the reused cards follow automatically.
+   one font (Inter Tight) everywhere. Overrides the M3 tokens so the reused
+   cards follow automatically.
    ====================================================================== */
 .tablet.paper {
   --paper-accent: #c8261b;
@@ -297,8 +322,8 @@
   padding-bottom: 10px;
 }
 .tablet.paper .tablet-page-header h1 {
-  font-family: Newsreader, Georgia, serif;
-  font-size: 36px;
+  font-size: 34px;
+  letter-spacing: -0.02em;
   line-height: 40px;
   font-weight: 600;
 }
@@ -325,8 +350,8 @@
   letter-spacing: -0.03em;
 }
 .tablet.paper .today-hero h2 {
-  font-family: Newsreader, Georgia, serif;
-  font-size: 34px;
+  font-size: 32px;
+  letter-spacing: -0.02em;
   line-height: 40px;
   font-weight: 600;
 }
@@ -371,5 +396,98 @@
   .tablet.paper .tablet-nav-indicator { width: auto; height: auto; border-radius: 0; background: none !important; }
   .tablet.paper .tablet-nav-item.active { background: var(--md-surface-container); }
   .tablet.paper .tablet-nav-item.active .tablet-nav-indicator { color: var(--paper-accent); }
-  .tablet.paper .tablet-nav-end { flex-direction: row; justify-content: space-between; padding: 0 10px; }
+  .tablet.paper .tablet-nav-toggle { align-self: flex-start; margin: 0 0 12px; }
+  .tablet.paper .tablet-nav-end {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--md-outline-variant);
+  }
+  .tablet.paper .tablet-user { padding: 0 10px; }
+  .tablet.paper .tablet-user-status { display: inline; }
+  .tablet.paper .tablet-nav-end .account-button {
+    width: 100%;
+    height: 48px;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 8px;
+    border-radius: var(--md-shape-m);
+  }
+  .tablet.paper .tablet-nav-end .account-name { display: inline; font-size: 15px; font-weight: 500; }
+  .tablet.paper .tablet-nav-end .account-avatar { width: 30px; height: 30px; font-size: 13px; }
+
+  /* collapsed: icons only */
+  .tablet.paper.collapsed { --rail: 76px; }
+  .tablet.paper.collapsed .tablet-nav { padding-left: 12px; padding-right: 12px; }
+  .tablet.paper.collapsed .tablet-nav-toggle { align-self: center; }
+  .tablet.paper.collapsed .tablet-nav-item { justify-content: center; padding: 0; }
+  .tablet.paper.collapsed .tablet-nav-item .label-medium,
+  .tablet.paper.collapsed .tablet-user-status,
+  .tablet.paper.collapsed .tablet-nav-end .account-name { display: none; }
+  .tablet.paper.collapsed .tablet-user { justify-content: center; padding: 0; }
+  .tablet.paper.collapsed .tablet-nav-end .account-button { justify-content: center; padding: 0; }
+}
+
+/* ---------- home: two independent columns (no gaps from row heights) ---------- */
+.tablet-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.tablet-column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.media-start-devices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.media-start-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.media-start-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 14px;
+  border-radius: var(--md-shape-m);
+  background: var(--md-surface-container);
+  text-align: left;
+}
+.media-start-item:active { background: var(--md-surface-container-high); }
+.media-start-item.started { background: var(--md-primary); color: var(--md-on-primary); }
+
+/* ---------- tasks focus view ---------- */
+.ttasks { display: flex; flex-direction: column; gap: 12px; }
+.ttasks-bar { display: flex; align-items: center; justify-content: space-between; }
+.ttasks-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ttasks-empty { padding: 48px 0; text-align: center; }
+.ttasks-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; }
+.prio { font-weight: 700; }
+.prio.p1 { color: #d1453b; }
+.prio.p2 { color: #c77100; }
+.prio.p3 { color: #246fe0; }
+.tablet.paper .prio.p1 { color: var(--paper-accent); }
+.ttasks-group.overdue .card-header .title-medium { color: var(--md-error); }
+.tablet.paper .ttasks-group.overdue .card-header .title-medium { color: var(--paper-accent); }
+
+/* ---------- homelab ---------- */
+.homelab { display: flex; flex-direction: column; gap: 16px; }
+.homelab-nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.homelab-bars { display: flex; flex-direction: column; gap: 14px; }
+.homelab-state { display: inline-flex; align-items: center; gap: 8px; }
+.homelab-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--md-outline); }
+.homelab-state.ok .homelab-dot, .homelab-dot.ok { background: #2e7d32; }
+.homelab-state.error .homelab-dot { background: var(--md-error); }
+.homelab-guests { list-style: none; margin: 0; padding: 0; }
+.homelab-guests li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.homelab-guests li:last-child { border-bottom: 0; }
+.homelab-num { font-variant-numeric: tabular-nums; min-width: 110px; text-align: right; }
+.homelab-backup { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+.homelab-backup .icon { color: #2e7d32; }
+.homelab-backup.error, .homelab-backup.error .icon { color: var(--md-error); }
+
+/* ---------- assistant: new chat ---------- */
+.assistant-bar { display: flex; justify-content: flex-end; padding: 8px 12px 0; }
+.assistant-bar .text-button { display: inline-flex; align-items: center; gap: 6px; }
+
+@media (max-width: 760px), (orientation: portrait) and (max-width: 900px) {
+  .tablet-columns, .ttasks-groups { grid-template-columns: minmax(0, 1fr); }
 }

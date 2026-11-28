@@ -3,7 +3,8 @@
 // without the query string. In tablet mode the page links public/manifest-tablet.webmanifest
 // (start_url /?mode=tablet), because iOS home-screen apps start at the manifest's start_url and
 // don't share Safari's localStorage. Read by App.tsx to pick the shell. Also holds the tablet
-// style per device: "material" (default) or "paper" (warm newspaper look, tablet.css).
+// style per device: "paper" (default, warm newspaper look, tablet.css) or "material", and
+// whether the sidebar is collapsed to icons.
 
 import { createSignal } from "solid-js";
 
@@ -66,9 +67,9 @@ const STYLE_KEY = "dashboard.tabletStyle";
 const [tabletStyle, setStyleSignal] = createSignal<TabletStyle>(
   (() => {
     try {
-      return localStorage.getItem(STYLE_KEY) === "paper" ? "paper" : "material";
+      return localStorage.getItem(STYLE_KEY) === "material" ? "material" : "paper";
     } catch {
-      return "material";
+      return "paper";
     }
   })(),
 );
@@ -78,6 +79,28 @@ export function setTabletStyle(s: TabletStyle) {
   setStyleSignal(s);
   try {
     localStorage.setItem(STYLE_KEY, s);
+  } catch {
+    /* only for this session */
+  }
+}
+
+// Sidebar collapsed to icons only (paper style, landscape), remembered per device.
+const NAV_KEY = "dashboard.tabletNavCollapsed";
+const [navCollapsed, setNavSignal] = createSignal(
+  (() => {
+    try {
+      return localStorage.getItem(NAV_KEY) === "1";
+    } catch {
+      return false;
+    }
+  })(),
+);
+export { navCollapsed };
+
+export function setNavCollapsed(v: boolean) {
+  setNavSignal(v);
+  try {
+    localStorage.setItem(NAV_KEY, v ? "1" : "0");
   } catch {
     /* only for this session */
   }

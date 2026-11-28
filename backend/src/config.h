@@ -40,6 +40,16 @@ struct Config {
   std::string download_entity;  // sensor.router_download_speed (KiB/s)
   std::string upload_entity;    // sensor.router_upload_speed (KiB/s)
   std::vector<std::string> media_entities; // media_player.a,media_player.b
+  // Quick picks to start playing: MEDIA_FAVORITES="Name=spotify:playlist:id;Name=..." (default: presets)
+  std::vector<std::pair<std::string, std::string>> media_favorites;
+
+  // Todoist REST API (only to read task priority/labels; tasks themselves come from HA)
+  std::string todoist_token;    // TODOIST_API_TOKEN
+
+  // Proxmox VE, read-only API token (role PVEAuditor) for the homelab page
+  std::string pve_url;          // https://192.168.1.200:8006
+  std::string pve_token;        // user@realm!tokenid=secret
+  bool pve_enabled() const { return !pve_url.empty() && !pve_token.empty(); }
 
   // Voice (Alexa via Alexa Media Player): commands + spoken answers
   std::string alexa_entity;  // media_player.echo_dot  (reads last_called_summary)

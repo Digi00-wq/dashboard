@@ -23,6 +23,57 @@ message Dashboard {
   optional Sleep sleep = 11; // last night, shown in the health card
   bool voice_available = 12;  // announcements to the Echo are possible
   optional Activity activity = 13; // directly from the HomeCollect iPhone app
+  optional Homelab homelab = 14;   // Proxmox cluster (PVE_URL / PVE_TOKEN), perm SERVER
+  repeated MediaFavorite media_favorites = 15; // quick picks to start playing (MEDIA_FAVORITES)
+}
+
+// Something to start playing on a media player (Spotify playlist/album URI).
+message MediaFavorite {
+  string name = 1;
+  string media_id = 2; // e.g. spotify:playlist:37i9dQZF1DWWQRwui0ExPn
+}
+
+// Proxmox VE cluster read with a read-only API token.
+message Homelab {
+  repeated PveNode nodes = 1;
+  repeated PveGuest guests = 2;
+  repeated PveStorage storages = 3;
+  optional PveBackup last_backup = 4;
+}
+message PveNode {
+  string name = 1;
+  bool online = 2;
+  float cpu = 3;          // 0..1
+  uint64 mem_used = 4;    // bytes
+  uint64 mem_total = 5;
+  uint64 disk_used = 6;   // root fs
+  uint64 disk_total = 7;
+  uint64 uptime_seconds = 8;
+}
+message PveGuest {
+  uint32 vmid = 1;
+  string name = 2;
+  string node = 3;
+  string type = 4;   // qemu | lxc
+  string status = 5; // running | stopped | ...
+  float cpu = 6;     // 0..1 of its cores
+  uint64 mem_used = 7;
+  uint64 mem_total = 8;
+  uint64 uptime_seconds = 9;
+}
+message PveStorage {
+  string name = 1;
+  string node = 2;
+  uint64 used = 3;
+  uint64 total = 4;
+  bool shared = 5;
+}
+message PveBackup {
+  uint64 started_at = 1; // Unix ms
+  uint64 ended_at = 2;
+  bool ok = 3;
+  string status = 4;     // "OK" or the error text from Proxmox
+  string node = 5;
 }
 
 // Summary of what the HomeCollect app uploaded (HealthKit, location, phone).
@@ -156,6 +207,8 @@ message Task {
   string summary = 2;
   string due = 3; // "YYYY-MM-DD" or ISO datetime, empty if none
   string description = 4;
+  uint32 priority = 5;        // Todoist 4 = p1 (urgent) .. 1 = p4 (normal); 0 = unknown
+  repeated string labels = 6; // Todoist labels
 }
 
 message Lamp {
@@ -212,11 +265,13 @@ message MediaCommand {
     SET_VOLUME = 3;
     SELECT_SOURCE = 4;
     SET_SHUFFLE = 5;
+    PLAY_MEDIA = 6; // play media_id (spotify:...), on `source` first if set
   }
   Action action = 2;
   float volume = 3;  // SET_VOLUME, 0..1
   string source = 4; // SELECT_SOURCE
   bool shuffle = 5;  // SET_SHUFFLE
+  string media_id = 6; // PLAY_MEDIA
 }
 
 message LightCommand {

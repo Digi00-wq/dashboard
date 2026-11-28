@@ -17,6 +17,7 @@
 #include "dashboard.pb.h"
 #include "ha_events.h"
 #include "home_assistant.h"
+#include "proxmox.h"
 #include "system_stats.h"
 #include "voice.h"
 #include "web.h"
@@ -184,6 +185,7 @@ void worker(const Config &cfg, CommandQueue &commands, CoverCache &covers,
             std::function<void(std::string)> publish) {
   HomeAssistant ha(cfg, covers);
   SystemStats sys(cfg.disk_path);
+  Proxmox pve(cfg);
   Voice voice(cfg, ha);
   Automations automations(cfg, ha, prefs, bus);
 
@@ -218,11 +220,19 @@ void worker(const Config &cfg, CommandQueue &commands, CoverCache &covers,
       }
     }
     sys.fill(snap.mutable_server());
+    for (const auto &[name, uri] : cfg.media_favorites) {
+      auto *f = snap.add_media_favorites();
+      f->set_name(name);
+      f->set_media_id(uri);
+    }
+    std::vector<std::string> pve_errors;
+    if (cfg.pve_enabled()) pve.fill(*snap.mutable_homelab(), pve_errors);
     snap.set_updated_at(std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::system_clock::now().time_since_epoch())
                             .count());
     if (!cfg.ha_enabled()) snap.add_errors("Home Assistant not configured (HA_URL / HA_TOKEN)");
     for (const auto &e : ha_errors) snap.add_errors(e);
+    for (const auto &e : pve_errors) snap.add_errors(e);
     for (const auto &e : cmd_errors) snap.add_errors(e);
     cmd_errors.clear();
 

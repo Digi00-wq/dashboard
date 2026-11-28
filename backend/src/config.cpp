@@ -79,6 +79,33 @@ Config Config::from_env() {
   c.download_entity = env("HA_DOWNLOAD_ENTITY");
   c.upload_entity = env("HA_UPLOAD_ENTITY");
   c.media_entities = split_list(env("HA_MEDIA_ENTITIES"));
+  {
+    // "Name=uri;Name=uri" (';' because names may contain commas)
+    std::string favs = env("MEDIA_FAVORITES",
+                           "Lofi Beats=spotify:playlist:37i9dQZF1DWWQRwui0ExPn;"
+                           "Lofi Girl=spotify:playlist:0vvXsWCC9xrXsKd4FyS8kM;"
+                           "Deep Focus=spotify:playlist:37i9dQZF1DWZeKCadgRdKQ;"
+                           "Peaceful Piano=spotify:playlist:37i9dQZF1DX4sWSpwq3LiO;"
+                           "Brain Food=spotify:playlist:37i9dQZF1DWXLeA8Omikj7");
+    std::stringstream ss(favs);
+    std::string item;
+    while (std::getline(ss, item, ';')) {
+      auto eq = item.find('=');
+      if (eq == std::string::npos) continue;
+      std::string name = item.substr(0, eq), uri = item.substr(eq + 1);
+      auto trim = [](std::string &x) {
+        x.erase(0, x.find_first_not_of(" \t"));
+        x.erase(x.find_last_not_of(" \t") + 1);
+      };
+      trim(name);
+      trim(uri);
+      if (!name.empty() && uri.rfind("spotify:", 0) == 0) c.media_favorites.emplace_back(name, uri);
+    }
+  }
+  c.todoist_token = env("TODOIST_API_TOKEN");
+  c.pve_url = env("PVE_URL");
+  while (!c.pve_url.empty() && c.pve_url.back() == '/') c.pve_url.pop_back();
+  c.pve_token = env("PVE_TOKEN");
   c.alexa_entity = env("HA_ALEXA_ENTITY");
   c.alexa_notify = env("HA_ALEXA_NOTIFY");
   if (c.alexa_notify.rfind("notify.", 0) == 0) c.alexa_notify.erase(0, 7);

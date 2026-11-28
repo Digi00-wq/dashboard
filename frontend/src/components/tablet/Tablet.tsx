@@ -1,9 +1,10 @@
 // Tablet mode shell (enabled per device via tablet.ts, chosen in App.tsx): touch-first layout with
 // an M3 navigation rail (landscape, e.g. docked) or a bottom navigation bar (portrait, in hand),
 // horizontal swipe between pages, screen wake lock. Style "paper" (tablet.ts) restyles it via the
-// .tablet.paper rules in tablet.css: warm paper colours, wide sidebar, serif headlines.
+// .tablet.paper rules in tablet.css: warm paper colours, wide sidebar (collapsible to icons).
 // Pages reuse the normal cards
-// (Lamps, MediaCard, Tasks, ServerCard ...) plus Today (Briefing.tsx) and Assistant (Assistant.tsx).
+// (Lamps, MediaCard, Room ...) plus Today (Briefing.tsx), Tasks (TabletTasks.tsx), Homelab
+// (Homelab.tsx), Media quick start (MediaStart.tsx) and Assistant (Assistant.tsx).
 // Live data comes from the same connection as the normal dashboard (connection.ts).
 
 import { createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
@@ -11,22 +12,20 @@ import { can, me } from "../../auth";
 import { dashboard, status } from "../../connection";
 import { clock, longDate } from "../../format";
 import { t, type Key } from "../../i18n";
-import { keepAwake, setTabletMode, setTabletStyle, tabletStyle } from "../../tablet";
+import { keepAwake, navCollapsed, setNavCollapsed, setTabletMode, setTabletStyle, tabletStyle } from "../../tablet";
 import { AccountMenu } from "../AccountMenu";
 import { Icon, type IconName } from "../Icon";
 import { Lamps } from "../Lamps";
-import { MediaCard } from "../MediaCard";
 import { Room } from "../Room";
-import { ServerCard } from "../ServerCard";
-import { Tasks } from "../Tasks";
-import { Card, Empty } from "../Card";
+import { isActive, MediaCard } from "../MediaCard";
 import { Assistant } from "./Assistant";
+import { Homelab } from "./Homelab";
+import { MediaStart } from "./MediaStart";
+import { TabletTasks } from "./TabletTasks";
 import { Today } from "./Briefing";
 import "@fontsource/inter-tight/400.css";
 import "@fontsource/inter-tight/500.css";
 import "@fontsource/inter-tight/600.css";
-import "@fontsource/newsreader/400.css";
-import "@fontsource/newsreader/600.css";
 import "./tablet.css";
 
 type Page = "today" | "home" | "tasks" | "homelab" | "assistant";
@@ -93,15 +92,24 @@ export function Tablet() {
   const online = () => status() === "online";
 
   return (
-    <div class="tablet" classList={{ paper: tabletStyle() === "paper" }}>
+    <div class="tablet" classList={{ paper: tabletStyle() === "paper", collapsed: navCollapsed() }}>
       <nav class="tablet-nav" aria-label="Seiten">
         <div class="tablet-nav-clock title-large">{clock(now())}</div>
+        <button
+          class="tablet-nav-toggle"
+          aria-label={navCollapsed() ? t("navExpand") : t("navCollapse")}
+          aria-expanded={!navCollapsed()}
+          onClick={() => setNavCollapsed(!navCollapsed())}
+        >
+          <Icon name={navCollapsed() ? "menu" : "menu_open"} />
+        </button>
         <For each={pages()}>
           {(p) => (
             <button
               class="tablet-nav-item"
               classList={{ active: current() === p.id }}
               aria-current={current() === p.id ? "page" : undefined}
+              title={t(`tab:${p.id}` as Key) as string}
               onClick={() => setPage(p.id)}
             >
               <span class="tablet-nav-indicator">
@@ -112,7 +120,10 @@ export function Tablet() {
           )}
         </For>
         <div class="tablet-nav-end">
-          <span class={`tablet-dot ${online() ? "ok" : "error"}`} title={online() ? t("connected") : t("offline")} />
+          <div class="tablet-user">
+            <span class={`tablet-dot ${online() ? "ok" : "error"}`} title={online() ? t("connected") : t("offline")} />
+            <span class="tablet-user-status label-medium variant">{online() ? t("connected") : t("offline")}</span>
+          </div>
           <AccountMenu
             onManageUsers={() => setTabletMode(false)}
             onOverview={() => setTabletMode(false)}
@@ -149,30 +160,38 @@ export function Tablet() {
                 <Today now={now()} />
               </Match>
               <Match when={current() === "home"}>
-                <div class="tablet-grid">
-                  <Show when={can("lights")}>
-                    <Lamps lamps={d().lamps} />
-                  </Show>
+                <div class="tablet-columns">
+                  <div class="tablet-column">
+                    <Show when={can("lights")}>
+                      <Lamps lamps={d().lamps} />
+                    </Show>
+                    <Show when={can("room")}>
+                      <Room presence={d().presence} light={d().light} now={now()} />
+                    </Show>
+                  </div>
                   <Show when={can("media")}>
-                    <For each={d().glance?.media ?? []}>{(m) => <MediaCard media={m} now={now()} />}</For>
-                  </Show>
-                  <Show when={can("room")}>
-                    <Room presence={d().presence} light={d().light} now={now()} />
+                    <div class="tablet-column">
+                      <For each={d().glance?.media ?? []}>
+                        {(m) => (
+                          <>
+                            <Show when={isActive(m)}>
+                              <MediaCard media={m} now={now()} />
+                            </Show>
+                            <Show when={d().mediaFavorites.length > 0}>
+                              <MediaStart media={m} favorites={d().mediaFavorites} compact={isActive(m)} />
+                            </Show>
+                          </>
+                        )}
+                      </For>
+                    </div>
                   </Show>
                 </div>
               </Match>
               <Match when={current() === "tasks"}>
-                <div class="tablet-grid single">
-                  <Tasks todo={d().todoist} now={now()} />
-                </div>
+                <TabletTasks todo={d().todoist} now={now()} />
               </Match>
               <Match when={current() === "homelab"}>
-                <div class="tablet-grid">
-                  <ServerCard server={d().server} />
-                  <Card title={t("comingSoon")}>
-                    <Empty>{t("homelabSoon")}</Empty>
-                  </Card>
-                </div>
+                <Homelab homelab={d().homelab} now={now()} />
               </Match>
               <Match when={current() === "assistant"}>
                 <Assistant />
