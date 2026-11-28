@@ -1,6 +1,8 @@
 // Tablet mode switch: `?mode=tablet` turns the touch layout (components/tablet/) on for this
-// device, `?mode=normal` turns it off. Remembered in localStorage so a home-screen web app or
-// a kiosk browser keeps it without the query string. Read by App.tsx to pick the shell.
+// device, `?mode=normal` turns it off. Remembered in localStorage so a kiosk browser keeps it
+// without the query string. In tablet mode the page links public/manifest-tablet.webmanifest
+// (start_url /?mode=tablet), because iOS home-screen apps start at the manifest's start_url and
+// don't share Safari's localStorage. Read by App.tsx to pick the shell.
 
 import { createSignal } from "solid-js";
 
@@ -20,9 +22,18 @@ function initial(): boolean {
 const [tabletMode, setTablet] = createSignal(initial());
 export { tabletMode };
 
+// "Add to Home Screen" uses the linked manifest: the tablet one starts in tablet mode.
+function linkManifest(on: boolean) {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (link) link.href = on ? "/manifest-tablet.webmanifest" : "/manifest.webmanifest";
+  document.title = on ? "Home Tablet" : "Dashboard";
+}
+linkManifest(tabletMode());
+
 // Leave/enter tablet mode on this device (e.g. from the account menu).
 export function setTabletMode(on: boolean) {
   setTablet(on);
+  linkManifest(on);
   try {
     if (on) localStorage.setItem(KEY, "1");
     else localStorage.removeItem(KEY);
