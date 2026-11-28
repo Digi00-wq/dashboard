@@ -246,7 +246,17 @@ message Command {
     bool all_lights = 4; // master switch: true = all configured lights on
     MediaCommand media = 5;
     Announce announce = 6;
+    AddTask add_task = 7;
   }
+}
+
+// New to-do item. Todoist lists go straight to the Todoist API (HA's Todoist create is broken),
+// other lists via HA todo.add_item.
+message AddTask {
+  string entity_id = 1; // which to-do list (must be in HA_TODO_ENTITIES)
+  string summary = 2;
+  string due = 3;       // "YYYY-MM-DD" or empty
+  uint32 priority = 4;  // Todoist 1 (normal) .. 4 (urgent); 0 = default
 }
 
 // Spoken on the Echo (Polly voice). `from` is filled in by the server from the

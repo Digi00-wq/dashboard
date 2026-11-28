@@ -1,6 +1,7 @@
 // Tablet mode shell (enabled per device via tablet.ts, chosen in App.tsx): touch-first layout with
 // an M3 navigation rail (landscape, e.g. docked) or a bottom navigation bar (portrait, in hand),
-// horizontal swipe between pages, screen wake lock. Style "paper" (tablet.ts) restyles it via the
+// horizontal swipe between pages, screen wake lock, night mode (NightMode.tsx).
+// Style "paper" (tablet.ts) restyles it via the
 // .tablet.paper rules in tablet.css: warm paper colours, serif headings (whole Today page serif),
 // wide sidebar (collapsible); the Home page then uses PaperHome.tsx.
 // Pages reuse the normal cards
@@ -23,6 +24,8 @@ import { Assistant } from "./Assistant";
 import { Homelab } from "./Homelab";
 import { MediaStart } from "./MediaStart";
 import { PaperHome } from "./PaperHome";
+import { NightMode } from "./NightMode";
+import { Scenes } from "./Scenes";
 import { TabletTasks } from "./TabletTasks";
 import { Today } from "./Briefing";
 import "@fontsource/inter-tight/400.css";
@@ -171,6 +174,7 @@ export function Tablet() {
                 <div class="tablet-columns">
                   <div class="tablet-column">
                     <Show when={can("lights")}>
+                      <Scenes d={d()} />
                       <Lamps lamps={d().lamps} />
                     </Show>
                     <Show when={can("room")}>
@@ -208,6 +212,7 @@ export function Tablet() {
           )}
         </Show>
       </main>
+      <NightMode now={now()} />
     </div>
   );
 }

@@ -59,6 +59,7 @@ public:
   // "2026-11-10T00:00:00+01:00"). date = local "YYYY-MM-DD" of the start.
   struct CalendarEvent {
     std::string date, summary;
+    std::string start; // full "YYYY-MM-DD" (all-day) or ISO date-time
   };
   std::optional<std::vector<CalendarEvent>> calendar_events(const std::string &entity,
                                                             const std::string &start,
@@ -79,6 +80,7 @@ public:
   // Every entity the dashboard reads (for the live WebSocket subscription).
   static std::vector<std::string> watched_entities(const Config &cfg);
   static std::vector<std::string> sleep_entities(const Config &cfg);
+  bool add_task(const dashboard_backend::AddTask &task, std::string &error);
   bool complete_task(const std::string &entity, const std::string &uid,
                      std::string &error);
 
@@ -119,6 +121,7 @@ private:
   std::map<std::string, TodoistMeta> todoist_meta_;
   std::chrono::steady_clock::time_point next_todoist_{};
   void refresh_todoist_meta(std::vector<std::string> &errors);
+  std::map<std::string, std::string> todoist_projects_; // lower-case name -> id (+ "inbox")
   std::optional<std::array<double, 3>> home_zone_;
   std::chrono::steady_clock::time_point home_zone_fetched_{}; // entity -> friendly name
   std::optional<bool> sun_below_;

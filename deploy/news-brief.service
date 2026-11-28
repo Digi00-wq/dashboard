@@ -1,0 +1,15 @@
+# news-brief: headlines + short summary for the tablet's Today page (GET /api/news).
+# Runs scripts/news-brief.py (see its header). Triggered by news-brief.timer.
+# Install: cp deploy/news-brief.* /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now news-brief.timer
+[Unit]
+Description=Fetch news headlines for the dashboard tablet
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Environment=HOME=/root
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -I /srv/projekte/dashboard/scripts/news-brief.py
+TimeoutStartSec=300

@@ -62,5 +62,9 @@ Hub approvals (approvals.h, Bearer HUB_APPROVAL_TOKEN, for agent-hub only): POST
 iOS geofences home (HA zone.home) + work (Collector::work_place, via GET /api/home) and Shortcuts actions (ios/HomeCollect/Shortcuts/PresenceIntents.swift, used with a "joins Wi-Fi Sunrise_1413853 / Sunrise_1413853_5G" automation) -> POST /api/presence -> Automations::presence/work_presence (debounce, home actions) -> HA. CLI check: --work-place [user].
 Presence extras (automations.cpp 3b, each a Prefs switch): Echo welcome on arrival (when room sensor sees you), room alarm while away, umbrella on morning leave, homework push evening before school (HA_HOMEWORK_CALENDAR = agent hub feed URL http://192.168.1.127:8100/feed/notion = Notion 'All Tasks' open entries, Bearer HUB_FEED_TOKEN; an HA calendar entity also works; SCHOOL_DAYS=mon,tue), shopping list (HA_SHOPPING_LIST) on leaving work.
 
+## Tablet mode (frontend/src/components/tablet, tablet.ts)
+`?mode=tablet` (own manifest start_url) → touch layout: Heute (Briefing.tsx: /api/briefing incl. `events` from BRIEFING_CALENDARS + /api/news), Zuhause (PaperHome/Scenes/MediaStart; PLAY_MEDIA with MEDIA_FAVORITES), Aufgaben (TabletTasks: focus groups by Todoist priority via TODOIST_API_TOKEN, AddTask command → Todoist API or HA todo.add_item), Homelab (backend proxmox.cpp, PVE_URL/PVE_TOKEN read-only), Assistent (/api/claude/*, admin). Styles "paper" (default) / "material", collapsible sidebar, NightMode (22-06). update.ts reloads the app when a new bundle is deployed (all modes).
+News: scripts/news-brief.py (host, deploy/news-brief.{service,timer} every 30 min, claude -p haiku summary) → DATA_DIR/news.json → GET /api/news.
+
 ## Dev
 `./scripts/dev-backend.sh` (build+run+watch, uses .env) · `cd frontend && npm run dev` (proxies /ws,/api to :8080) · `npm run build`. No test suite. Keep comments/README style: English code comments, German README.

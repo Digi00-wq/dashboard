@@ -1,9 +1,9 @@
 // Tablet "Today" page: the morning briefing from GET /api/briefing (built by the backend in
 // Automations::briefing: greeting, summary, weather, alarm, due tasks, server state, sleep, tips),
-// refreshed every 5 min, plus the live weather card from the snapshot. News is a placeholder
-// until the news job exists.
+// refreshed every 5 min, incl. calendar events today/tomorrow (BRIEFING_CALENDARS), plus the live
+// weather card and the news from GET /api/news (scripts/news-brief.py: headlines + AI summary).
 
-import { createResource, For, onCleanup, onMount, Show } from "solid-js";
+import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { api } from "../../api";
 import { can } from "../../auth";
 import { dashboard } from "../../connection";
@@ -22,15 +22,26 @@ interface BriefingData {
   tasks?: { summary: string; due: string; list: string }[];
   server?: { ok: boolean; issues: string[] };
   tips?: string[];
+  events?: { summary: string; start: string; allDay: boolean; calendar: string; day: "today" | "tomorrow" }[];
+}
+interface NewsData {
+  summary?: string;
+  sections: { key: string; title: string; items: { title: string; url: string; source: string; time: number }[] }[];
 }
 
 export function Today(props: { now: number }) {
   // 204 (no briefing for this user yet) resolves to undefined.
   const [data, { refetch }] = createResource(() => api<BriefingData | undefined>("GET", "/api/briefing").catch(() => undefined));
+  const [news, { refetch: refetchNews }] = createResource(() => api<NewsData | undefined>("GET", "/api/news").catch(() => undefined));
+  const [section, setSection] = createSignal("ch");
   onMount(() => {
-    const timer = setInterval(refetch, 5 * 60_000);
+    const timer = setInterval(() => (refetch(), refetchNews()), 5 * 60_000);
     onCleanup(() => clearInterval(timer));
   });
+  const events = (day: "today" | "tomorrow") => (data()?.events ?? []).filter((e) => e.day === day);
+  const time = (e: { start: string; allDay: boolean }) =>
+    e.allDay ? t("allDay") : new Date(e.start).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
+  const items = () => news()?.sections.find((x) => x.key === section())?.items ?? [];
 
   return (
     <div class="tablet-grid today">
@@ -97,11 +108,58 @@ export function Today(props: { now: number }) {
         </Show>
       </Card>
 
-      <Card title="News">
-        <Empty>
-          <Icon name="newspaper" size={20} /> {t("newsSoon")}
-        </Empty>
+      <Card title={t("calendar")}>
+        <Show when={(data()?.events ?? []).length > 0} fallback={<Empty>{t("noEvents")}</Empty>}>
+          <For each={["today", "tomorrow"] as const}>
+            {(day) => (
+              <Show when={events(day).length > 0}>
+                <div class="today-day label-large variant">{day === "today" ? t("tasksToday") : t("tasksTomorrow")}</div>
+                <ul class="today-events">
+                  <For each={events(day)}>
+                    {(e) => (
+                      <li>
+                        <span class="today-event-time body-medium">{time(e)}</span>
+                        <span class="body-large ellipsis">{e.summary}</span>
+                        <span class="body-small variant">{e.calendar}</span>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </Show>
+            )}
+          </For>
+        </Show>
       </Card>
+
+      <section class="card today-news">
+        <header class="card-header">
+          <h2 class="title-medium">News</h2>
+          <div class="today-news-tabs" role="tablist">
+            <For each={news()?.sections ?? []}>
+              {(sec) => (
+                <button role="tab" aria-selected={section() === sec.key} classList={{ selected: section() === sec.key }} class="label-large" onClick={() => setSection(sec.key)}>
+                  {sec.title}
+                </button>
+              )}
+            </For>
+          </div>
+        </header>
+        <Show when={news()} fallback={<Empty>{t("newsEmpty")}</Empty>}>
+          <Show when={section() === "ch" && news()?.summary}>
+            <p class="today-news-summary body-large">{news()?.summary}</p>
+          </Show>
+          <ol class="today-news-list">
+            <For each={items()}>
+              {(n) => (
+                <li>
+                  <a href={n.url} target="_blank" rel="noopener noreferrer" class="body-large">{n.title}</a>
+                  <span class="body-small variant">{n.source}</span>
+                </li>
+              )}
+            </For>
+          </ol>
+        </Show>
+      </section>
     </div>
   );
 }

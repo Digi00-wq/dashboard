@@ -1,5 +1,6 @@
 // Tablet "Home" page in the paper style (Tablet.tsx picks it when tabletStyle() === "paper"):
-// a room header with presence/light level and an all-lights switch, large lamp tiles (tap
+// a room header with presence/light level and an all-lights switch, scene buttons (Scenes.tsx),
+// large lamp tiles (tap
 // toggles, slider under a lit lamp sets brightness), then music: the player while something
 // plays and the quick start (MediaStart.tsx). Sends Command.light / allLights like Lamps.tsx.
 
@@ -12,6 +13,7 @@ import { t } from "../../i18n";
 import { Icon } from "../Icon";
 import { isActive, MediaCard } from "../MediaCard";
 import { MediaStart } from "./MediaStart";
+import { Scenes } from "./Scenes";
 
 export function PaperHome(props: { d: Dashboard; now: number }) {
   const lamps = () => props.d.lamps;
@@ -42,6 +44,7 @@ export function PaperHome(props: { d: Dashboard; now: number }) {
             </Show>
           </header>
           <Show when={can("lights")}>
+            <Scenes d={props.d} />
             <div class="phome-lamps">
               <For each={lamps()}>{(l) => <LampTile lamp={l} />}</For>
             </div>

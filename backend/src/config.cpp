@@ -119,6 +119,11 @@ Config Config::from_env() {
   c.owner_user = env("OWNER_USER");
   c.focus_entity = env("HA_FOCUS_ENTITY");
   c.homework_calendar = env("HA_HOMEWORK_CALENDAR");
+  for (const auto &item : split_list(env("BRIEFING_CALENDARS"))) {
+    auto eq = item.find('=');
+    std::string ent = item.substr(0, eq), label = eq == std::string::npos ? "" : item.substr(eq + 1);
+    if (ent.rfind("calendar.", 0) == 0) c.briefing_calendars.emplace_back(ent, label);
+  }
   c.hub_feed_token = env("HUB_FEED_TOKEN");
   // "mon,tue" -> {1, 2}; unknown names are ignored. Default: Mon-Fri.
   {

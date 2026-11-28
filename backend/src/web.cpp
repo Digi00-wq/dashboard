@@ -202,7 +202,8 @@ uint32_t required_perm(const dash::Command &cmd) {
   switch (cmd.cmd_case()) {
   case dash::Command::kLight:
   case dash::Command::kAllLights: return auth::LIGHTS;
-  case dash::Command::kCompleteTask: return auth::TASKS;
+  case dash::Command::kCompleteTask:
+  case dash::Command::kAddTask: return auth::TASKS;
   case dash::Command::kMedia: return auth::MEDIA;
   case dash::Command::kAnnounce: return auth::ANNOUNCE;
   default: return 0; // refresh
@@ -1317,6 +1318,17 @@ void WebServer::app_routes() {
     auto b = bus_.briefing(u->name);
     if (!b) return send_json(res, 204, {});
     send_json(res, 200, *b);
+  });
+  // Headlines + summary for the tablet (written to DATA_DIR/news.json by scripts/news-brief.py).
+  app_.get("/api/news", [this](Res *res, uWS::HttpRequest *req) {
+    Req r = capture(res, req);
+    const auth::User *u = current_user(r);
+    if (!u) return send_error(res, 401, "unauthenticated");
+    std::ifstream f(cfg_.data_dir + "/news.json");
+    if (!f) return send_json(res, 204, {});
+    json j = json::parse(f, nullptr, false);
+    if (j.is_discarded()) return send_json(res, 204, {});
+    send_json(res, 200, j);
   });
   app_.get("/api/sleep-pattern", [this](Res *res, uWS::HttpRequest *req) {
     Req r = capture(res, req);

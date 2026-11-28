@@ -443,6 +443,76 @@ bool HomeAssistant::all_lights(bool on, std::string &error) {
       .has_value();
 }
 
+bool HomeAssistant::add_task(const dash::AddTask &task, std::string &error) {
+  const std::string &entity = task.entity_id();
+  if (!cfg_.ha_enabled() ||
+      std::find(cfg_.todo_entities.begin(), cfg_.todo_entities.end(), entity) == cfg_.todo_entities.end()) {
+    error = "unknown to-do list " + entity;
+    return false;
+  }
+  std::string summary = task.summary().substr(0, 500);
+  if (summary.find_first_not_of(" \t\r\n") == std::string::npos) {
+    error = "empty task";
+    return false;
+  }
+  const std::string &due = task.due();
+  if (!due.empty() && (due.size() != 10 || due[4] != '-' || due[7] != '-')) {
+    error = "due must be YYYY-MM-DD";
+    return false;
+  }
+  auto st = get_state(entity, error);
+  if (!st) return false;
+  const json attrs = st->value("attributes", json::object());
+  const bool todoist = (attrs.value("supported_features", 0) & 112) == 112; // due date/time + description
+  if (todoist && !cfg_.todoist_token.empty()) {
+    const std::vector<std::string> auth = {"Authorization: Bearer " + cfg_.todoist_token,
+                                           "Content-Type: application/json"};
+    if (todoist_projects_.empty()) {
+      std::string cursor;
+      for (int page = 0; page < 10; ++page) {
+        auto res = http_.get("https://api.todoist.com/api/v1/projects?limit=200" +
+                                 (cursor.empty() ? "" : "&cursor=" + cursor),
+                             auth);
+        if (!res.ok()) {
+          error = "todoist projects: HTTP " + std::to_string(res.status);
+          return false;
+        }
+        json j = json::parse(res.body, nullptr, false);
+        if (!j.is_object()) break;
+        for (const auto &p : j.value("results", json::array())) {
+          std::string name = p.value("name", "");
+          std::transform(name.begin(), name.end(), name.begin(), ::tolower);
+          todoist_projects_[name] = p.value("id", "");
+          if (p.value("inbox_project", false)) todoist_projects_["inbox"] = p.value("id", "");
+        }
+        cursor = j.contains("next_cursor") && j["next_cursor"].is_string() ? j["next_cursor"].get<std::string>() : "";
+        if (cursor.empty()) break;
+      }
+    }
+    std::string friendly = attr_string(attrs, "friendly_name");
+    std::transform(friendly.begin(), friendly.end(), friendly.begin(), ::tolower);
+    auto pid = todoist_projects_.find(friendly);
+    if (pid == todoist_projects_.end()) {
+      todoist_projects_.clear(); // maybe new project: reload next time
+      error = "no Todoist project named " + friendly;
+      return false;
+    }
+    json body = {{"content", summary}, {"project_id", pid->second}};
+    if (!due.empty()) body["due_date"] = due;
+    if (task.priority() >= 1 && task.priority() <= 4) body["priority"] = task.priority();
+    auto res = http_.post("https://api.todoist.com/api/v1/tasks", body.dump(), auth);
+    if (!res.ok()) {
+      error = "todoist add: " + (res.status ? "HTTP " + std::to_string(res.status) : res.error);
+      return false;
+    }
+    next_todoist_ = {}; // read the new task's priority on the next poll
+    return true;
+  }
+  json data = {{"entity_id", entity}, {"item", summary}};
+  if (!due.empty()) data["due_date"] = due;
+  return call_service("todo", "add_item", data, false, error).has_value();
+}
+
 bool HomeAssistant::complete_task(const std::string &entity,
                                   const std::string &uid, std::string &error) {
   // Only allow lists that are configured for the dashboard.
@@ -686,7 +756,7 @@ HomeAssistant::calendar_events(const std::string &entity, const std::string &sta
       // All-day: {"date": "2026-11-10"}; timed: {"dateTime": "2026-11-10T08:00:00+01:00"}.
       std::string d = st.contains("date") ? st.value("date", "") : st.value("dateTime", "");
       if (d.size() < 10) continue;
-      out.push_back({d.substr(0, 10), e.value("summary", "")});
+      out.push_back({d.substr(0, 10), e.value("summary", ""), d});
     }
   } catch (const std::exception &) {
     error = entity + ": invalid JSON";

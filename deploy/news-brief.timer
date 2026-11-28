@@ -1,0 +1,10 @@
+# Every 30 min from 05:30 to 23:00 (see news-brief.service).
+[Unit]
+Description=News headlines for the dashboard tablet
+
+[Timer]
+OnCalendar=*-*-* 05..22:00/30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

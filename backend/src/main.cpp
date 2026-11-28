@@ -263,6 +263,9 @@ void worker(const Config &cfg, CommandQueue &commands, CoverCache &covers,
       case dash::Command::kAnnounce:
         ok = announce(cfg, ha, cmd.announce(), err);
         break;
+      case dash::Command::kAddTask:
+        ok = ha.add_task(cmd.add_task(), err);
+        break;
       case dash::Command::kCompleteTask:
         ok = ha.complete_task(cmd.complete_task().entity_id(),
                               cmd.complete_task().uid(), err);

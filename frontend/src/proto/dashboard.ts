@@ -330,6 +330,21 @@ export interface Command {
   allLights?: boolean | undefined;
   media?: MediaCommand | undefined;
   announce?: Announce | undefined;
+  addTask?: AddTask | undefined;
+}
+
+/**
+ * New to-do item. Todoist lists go straight to the Todoist API (HA's Todoist create is broken),
+ * other lists via HA todo.add_item.
+ */
+export interface AddTask {
+  /** which to-do list (must be in HA_TODO_ENTITIES) */
+  entityId: string;
+  summary: string;
+  /** "YYYY-MM-DD" or empty */
+  due: string;
+  /** Todoist 1 (normal) .. 4 (urgent); 0 = default */
+  priority: number;
 }
 
 /**
@@ -3295,6 +3310,7 @@ function createBaseCommand(): Command {
     allLights: undefined,
     media: undefined,
     announce: undefined,
+    addTask: undefined,
   };
 }
 
@@ -3317,6 +3333,9 @@ export const Command: MessageFns<Command> = {
     }
     if (message.announce !== undefined) {
       Announce.encode(message.announce, writer.uint32(50).fork()).join();
+    }
+    if (message.addTask !== undefined) {
+      AddTask.encode(message.addTask, writer.uint32(58).fork()).join();
     }
     return writer;
   },
@@ -3382,6 +3401,14 @@ export const Command: MessageFns<Command> = {
             message.announce = Announce.decode(reader, reader.uint32());
             continue;
           }
+          case 7: {
+            if (tag !== 58) {
+              break;
+            }
+
+            message.addTask = AddTask.decode(reader, reader.uint32());
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -3413,6 +3440,100 @@ export const Command: MessageFns<Command> = {
     message.announce = (object.announce !== undefined && object.announce !== null)
       ? Announce.fromPartial(object.announce)
       : undefined;
+    message.addTask = (object.addTask !== undefined && object.addTask !== null)
+      ? AddTask.fromPartial(object.addTask)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseAddTask(): AddTask {
+  return { entityId: "", summary: "", due: "", priority: 0 };
+}
+
+export const AddTask: MessageFns<AddTask> = {
+  encode(message: AddTask, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.entityId !== "") {
+      writer.uint32(10).string(message.entityId);
+    }
+    if (message.summary !== "") {
+      writer.uint32(18).string(message.summary);
+    }
+    if (message.due !== "") {
+      writer.uint32(26).string(message.due);
+    }
+    if (message.priority !== 0) {
+      writer.uint32(32).uint32(message.priority);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): AddTask {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
+    if (previousRecursionDepth >= 100) {
+      throw new globalThis.Error("protobuf decode recursion limit exceeded");
+    }
+    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
+    try {
+      const end = length === undefined ? reader.len : reader.pos + length;
+      const message = createBaseAddTask();
+      while (reader.pos < end) {
+        const tag = reader.uint32();
+        switch (tag >>> 3) {
+          case 1: {
+            if (tag !== 10) {
+              break;
+            }
+
+            message.entityId = reader.string();
+            continue;
+          }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.summary = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.due = reader.string();
+            continue;
+          }
+          case 4: {
+            if (tag !== 32) {
+              break;
+            }
+
+            message.priority = reader.uint32();
+            continue;
+          }
+        }
+        if ((tag & 7) === 4 || tag === 0) {
+          break;
+        }
+        reader.skip(tag & 7);
+      }
+      return message;
+    } finally {
+      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
+    }
+  },
+
+  create<I extends Exact<DeepPartial<AddTask>, I>>(base?: I): AddTask {
+    return AddTask.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<AddTask>, I>>(object: I): AddTask {
+    const message = createBaseAddTask();
+    message.entityId = object.entityId ?? "";
+    message.summary = object.summary ?? "";
+    message.due = object.due ?? "";
+    message.priority = object.priority ?? 0;
     return message;
   },
 };

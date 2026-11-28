@@ -809,6 +809,10 @@ std::vector<std::string> Automations::current_issues(const dash::Dashboard &snap
 // ---------------------------------------------------------------------------
 // 2. Morning briefing
 // ---------------------------------------------------------------------------
+namespace {
+std::string iso_local(int64_t ms); // defined in section 3b
+} // namespace
+
 json Automations::briefing(const dash::Dashboard &snap, const dash::Activity *act, const Prefs &p,
                            int64_t now) const {
   bool de = p.language != "en";
@@ -915,6 +919,31 @@ json Automations::briefing(const dash::Dashboard &snap, const dash::Activity *ac
     if (act->has_resting_hr()) a["restingHr"] = act->resting_hr();
     if (act->has_hrv_ms()) a["hrvMs"] = std::round(double(act->hrv_ms()) * 10) / 10;
     if (!a.empty()) b["activity"] = a;
+  }
+
+  // Appointments today + tomorrow (BRIEFING_CALENDARS) for the tablet's Today page.
+  if (!cfg_.briefing_calendars.empty()) {
+    json events = json::array();
+    const std::string today = date_of(now), from = iso_local(local_at(now, 0, 0)),
+                      to = iso_local(local_at(now, 0, 2));
+    for (const auto &[entity, label] : cfg_.briefing_calendars) {
+      std::string err;
+      auto ev = ha_.calendar_events(entity, from, to, err);
+      if (!ev) {
+        std::cerr << "[Auto] briefing calendar: " << err << "\n";
+        continue;
+      }
+      for (const auto &e : *ev)
+        events.push_back({{"summary", e.summary},
+                          {"start", e.start},
+                          {"allDay", e.start.size() == 10},
+                          {"calendar", label.empty() ? entity : label},
+                          {"day", e.date == today ? "today" : "tomorrow"}});
+    }
+    std::sort(events.begin(), events.end(), [](const json &a, const json &b) {
+      return a["start"].get<std::string>() < b["start"].get<std::string>();
+    });
+    b["events"] = events;
   }
 
   b["summary"] = join(parts, " · ");
