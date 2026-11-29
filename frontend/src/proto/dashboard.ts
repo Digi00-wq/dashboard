@@ -49,6 +49,8 @@ export interface MediaFavorite {
   name: string;
   /** e.g. spotify:playlist:37i9dQZF1DWWQRwui0ExPn */
   mediaId: string;
+  /** section in the UI, e.g. "Für dich" / "Fokus" (empty = default) */
+  group: string;
 }
 
 /** Proxmox VE cluster read with a read-only API token. */
@@ -668,7 +670,7 @@ export const Dashboard: MessageFns<Dashboard> = {
 };
 
 function createBaseMediaFavorite(): MediaFavorite {
-  return { name: "", mediaId: "" };
+  return { name: "", mediaId: "", group: "" };
 }
 
 export const MediaFavorite: MessageFns<MediaFavorite> = {
@@ -678,6 +680,9 @@ export const MediaFavorite: MessageFns<MediaFavorite> = {
     }
     if (message.mediaId !== "") {
       writer.uint32(18).string(message.mediaId);
+    }
+    if (message.group !== "") {
+      writer.uint32(26).string(message.group);
     }
     return writer;
   },
@@ -711,6 +716,14 @@ export const MediaFavorite: MessageFns<MediaFavorite> = {
             message.mediaId = reader.string();
             continue;
           }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.group = reader.string();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -730,6 +743,7 @@ export const MediaFavorite: MessageFns<MediaFavorite> = {
     const message = createBaseMediaFavorite();
     message.name = object.name ?? "";
     message.mediaId = object.mediaId ?? "";
+    message.group = object.group ?? "";
     return message;
   },
 };

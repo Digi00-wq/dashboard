@@ -40,8 +40,11 @@ struct Config {
   std::string download_entity;  // sensor.router_download_speed (KiB/s)
   std::string upload_entity;    // sensor.router_upload_speed (KiB/s)
   std::vector<std::string> media_entities; // media_player.a,media_player.b
-  // Quick picks to start playing: MEDIA_FAVORITES="Name=spotify:playlist:id;Name=..." (default: presets)
-  std::vector<std::pair<std::string, std::string>> media_favorites;
+  // Quick picks to start playing: MEDIA_FAVORITES="[Group/]Name=spotify:playlist:id;..." (default: presets)
+  struct MediaFavorite {
+    std::string group, name, uri;
+  };
+  std::vector<MediaFavorite> media_favorites;
 
   // Todoist REST API (only to read task priority/labels; tasks themselves come from HA)
   std::string todoist_token;    // TODOIST_API_TOKEN

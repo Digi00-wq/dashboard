@@ -220,10 +220,11 @@ void worker(const Config &cfg, CommandQueue &commands, CoverCache &covers,
       }
     }
     sys.fill(snap.mutable_server());
-    for (const auto &[name, uri] : cfg.media_favorites) {
+    for (const auto &fav : cfg.media_favorites) {
       auto *f = snap.add_media_favorites();
-      f->set_name(name);
-      f->set_media_id(uri);
+      f->set_group(fav.group);
+      f->set_name(fav.name);
+      f->set_media_id(fav.uri);
     }
     std::vector<std::string> pve_errors;
     if (cfg.pve_enabled()) pve.fill(*snap.mutable_homelab(), pve_errors);

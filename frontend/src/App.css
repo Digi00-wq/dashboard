@@ -843,10 +843,20 @@
   .media-card.has-cover .media-scrim {
     transition: opacity 250ms var(--md-ease);
   }
-  .media-card.has-cover:not(:hover):not(:focus-within) > :not(.media-bg),
-  .media-card.has-cover:not(:hover):not(:focus-within) .media-scrim {
-    opacity: 0;
-    pointer-events: none;
+  /* mouse: hover/focus reveals; touch: MediaCard toggles .revealed (sticky hover on tablets) */
+  @media (hover: hover) {
+    .media-card.has-cover:not(:hover):not(:focus-within) > :not(.media-bg),
+    .media-card.has-cover:not(:hover):not(:focus-within) .media-scrim {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+  @media (hover: none) {
+    .media-card.has-cover:not(.revealed) > :not(.media-bg),
+    .media-card.has-cover:not(.revealed) .media-scrim {
+      opacity: 0;
+      pointer-events: none;
+    }
   }
   .media-card:focus { outline: none; }
   .media-card:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }

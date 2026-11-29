@@ -1,7 +1,8 @@
 // Media player card (Spotify etc. from HA_MEDIA_ENTITIES): cover, title, progress,
-// play/pause/next/previous via Command.media. Covers come from /api/cover/<entity>.
+// play/pause/next/previous via Command.media. Covers come from /api/cover/<entity>. On touch screens
+// a tap reveals the controls over the cover and they hide again after 6 s (no sticky hover).
 
-import { For, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { Media } from "../proto/dashboard";
 import { MediaCommand_Action } from "../proto/dashboard";
 import { send } from "../connection";
@@ -30,8 +31,34 @@ export function MediaCard(props: { media: Media; now: number }) {
   const pct = () => (m().duration ? Math.min(100, (position() / m().duration!) * 100) : 0);
   const volumePct = () => Math.round((m().volume ?? 0) * 100);
 
+  // Touch screens have no real hover: a tap shows the controls over the cover, they hide again
+  // after 6 s without touching the card or on a tap elsewhere (CSS: @media (hover: none)).
+  let card: HTMLElement | undefined;
+  let hideTimer: number | undefined;
+  const [revealed, setRevealed] = createSignal(false);
+  const hide = () => {
+    setRevealed(false);
+    if (card?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  };
+  const reveal = () => {
+    setRevealed(true);
+    clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(hide, 6000);
+  };
+  onMount(() => {
+    const outside = (e: PointerEvent) => card && !card.contains(e.target as Node) && revealed() && hide();
+    document.addEventListener("pointerdown", outside);
+    onCleanup(() => (document.removeEventListener("pointerdown", outside), clearTimeout(hideTimer)));
+  });
+
   return (
-    <section tabindex="0" class="card media-card" classList={{ playing: m().state === "playing", "has-cover": isActive(m()) && !!m().cover }}>
+    <section
+      tabindex="0"
+      ref={card}
+      class="card media-card"
+      classList={{ playing: m().state === "playing", "has-cover": isActive(m()) && !!m().cover, revealed: revealed() }}
+      onPointerDown={reveal}
+    >
       {/* Desktop: cover as full-card background (hidden on phones via CSS) */}
       <Show when={isActive(m()) && m().cover}>
         <div class="media-bg" aria-hidden="true">

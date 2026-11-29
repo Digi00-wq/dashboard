@@ -82,11 +82,11 @@ Config Config::from_env() {
   {
     // "Name=uri;Name=uri" (';' because names may contain commas)
     std::string favs = env("MEDIA_FAVORITES",
-                           "Lofi Beats=spotify:playlist:37i9dQZF1DWWQRwui0ExPn;"
-                           "Lofi Girl=spotify:playlist:0vvXsWCC9xrXsKd4FyS8kM;"
-                           "Deep Focus=spotify:playlist:37i9dQZF1DWZeKCadgRdKQ;"
-                           "Peaceful Piano=spotify:playlist:37i9dQZF1DX4sWSpwq3LiO;"
-                           "Brain Food=spotify:playlist:37i9dQZF1DWXLeA8Omikj7");
+                           "Fokus/Lofi Beats=spotify:playlist:37i9dQZF1DWWQRwui0ExPn;"
+                           "Fokus/Lofi Girl=spotify:playlist:0vvXsWCC9xrXsKd4FyS8kM;"
+                           "Fokus/Deep Focus=spotify:playlist:37i9dQZF1DWZeKCadgRdKQ;"
+                           "Fokus/Peaceful Piano=spotify:playlist:37i9dQZF1DX4sWSpwq3LiO;"
+                           "Fokus/Brain Food=spotify:playlist:37i9dQZF1DWXLeA8Omikj7");
     std::stringstream ss(favs);
     std::string item;
     while (std::getline(ss, item, ';')) {
@@ -99,7 +99,14 @@ Config Config::from_env() {
       };
       trim(name);
       trim(uri);
-      if (!name.empty() && uri.rfind("spotify:", 0) == 0) c.media_favorites.emplace_back(name, uri);
+      std::string group;
+      if (auto slash = name.find('/'); slash != std::string::npos) {
+        group = name.substr(0, slash);
+        name = name.substr(slash + 1);
+        trim(group);
+        trim(name);
+      }
+      if (!name.empty() && uri.rfind("spotify:", 0) == 0) c.media_favorites.push_back({group, name, uri});
     }
   }
   c.todoist_token = env("TODOIST_API_TOKEN");

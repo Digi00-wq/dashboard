@@ -434,7 +434,9 @@
 .tablet-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .tablet-column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .media-start-devices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.media-start-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.media-start-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.media-start-group { margin: 14px 0 8px; text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; }
+.media-start-group:first-of-type { margin-top: 0; }
 .media-start-item {
   display: flex;
   align-items: center;
