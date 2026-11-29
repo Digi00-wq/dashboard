@@ -3,7 +3,7 @@
 // spins with the current cover as label while playing, the tone arm travels inward with the
 // song's progress and lifts off on pause. Next to it title/artist, progress, clock and
 // prev/play/next (Command.media like MediaCard.tsx). A tap anywhere else closes it.
-// `dim` = night hours: darker colours so it works as a bedside screen.
+// `dim` = dark colours (Settings: always, or during the night hours) for a bedside screen.
 
 import { Show } from "solid-js";
 import { MediaCommand_Action, type Media } from "../../proto/dashboard";

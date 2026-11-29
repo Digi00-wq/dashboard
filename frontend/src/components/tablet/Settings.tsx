@@ -12,6 +12,8 @@ import {
   nightFrom,
   nightTo,
   recordOn,
+  recordTheme,
+  setRecordTheme,
   setRecordOn,
   setNavCollapsed,
   setNightEnabled,
@@ -129,6 +131,19 @@ export function Settings(props: { pages: { id: string }[] }) {
         <Row label={t("recordMode")} hint={t("setRecordHint")}>
           <Switch checked={recordOn()} onChange={setRecordOn} label={t("recordMode")} />
         </Row>
+        <Show when={recordOn()}>
+          <Row label={t("recordTheme")}>
+            <Choice
+              value={recordTheme()}
+              options={[
+                { v: "auto", label: t("recordThemeAuto") },
+                { v: "light", label: t("recordThemeLight") },
+                { v: "dark", label: t("recordThemeDark") },
+              ]}
+              onChange={setRecordTheme}
+            />
+          </Row>
+        </Show>
       </Section>
 
       <Section title={t("setBehaviour")} icon="tune">

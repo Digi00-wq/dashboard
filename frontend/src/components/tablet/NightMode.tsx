@@ -4,7 +4,7 @@
 // A tap hides it again for the next minute of inactivity.
 // Record mode (Settings, tablet.ts recordOn): when music plays and the screen is idle for the same
 // minute, a turntable with the current song (RecordPlayer.tsx) is shown instead, at any time of
-// day (dimmed during the night hours). It stays open while its buttons are used and closes on a
+// day (light, dark, or auto = dark during the night hours; Settings recordTheme). It stays open while its buttons are used and closes on a
 // tap elsewhere or when the player stops.
 import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { dashboard } from "../../connection";
@@ -12,7 +12,7 @@ import { clock } from "../../format";
 import { t } from "../../i18n";
 import { Icon } from "../Icon";
 import { isActive } from "../MediaCard";
-import { nightEnabled, nightFrom, nightTo, recordOn } from "../../tablet";
+import { nightEnabled, nightFrom, nightTo, recordOn, recordTheme } from "../../tablet";
 import { RecordPlayer } from "./RecordPlayer";
 
 const IDLE_MS = 60_000;
@@ -56,7 +56,7 @@ export function NightMode(props: { now: number }) {
   return (
     <>
     <Show when={record()}>
-      {(m) => <RecordPlayer media={m()} now={props.now} dim={night()} onClose={closeRecord} />}
+      {(m) => <RecordPlayer media={m()} now={props.now} dim={recordTheme() === "dark" || (recordTheme() === "auto" && night())} onClose={closeRecord} />}
     </Show>
     <Show when={show()}>
       <button class="night" aria-label={t("nightWake")} onClick={() => setLastTouch(Date.now())}>

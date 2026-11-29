@@ -859,7 +859,7 @@
   border-radius: 50%;
   background: #6b6358;
 }
-.record.playing .record-light { background: var(--paper-accent, #c8261b); box-shadow: 0 0 10px var(--paper-accent, #c8261b); }
+.record.playing .record-light { background: var(--paper-accent, #c8261b); }
 .record-info { flex: 0 1 520px; display: flex; flex-direction: column; gap: 10px; min-width: 280px; }
 .record-clock { margin-bottom: 18px; font-size: 22px; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .record-title {
