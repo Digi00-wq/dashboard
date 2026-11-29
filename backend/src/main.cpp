@@ -17,6 +17,7 @@
 #include "dashboard.pb.h"
 #include "ha_events.h"
 #include "home_assistant.h"
+#include "http_client.h"
 #include "proxmox.h"
 #include "system_stats.h"
 #include "voice.h"
@@ -26,6 +27,8 @@
 #include <cmath>
 #include <set>
 #include <filesystem>
+#include <map>
+#include <nlohmann/json.hpp>
 #include <functional>
 #include <iostream>
 #include <string>
@@ -180,12 +183,41 @@ void merge_activity(const Config &cfg, const std::map<std::string, dash::Activit
 // ---------------------------------------------------------------------------
 // Worker: collects data, executes commands, hands snapshots to the loop
 // ---------------------------------------------------------------------------
+// Cover thumbnails for MEDIA_FAVORITES (Spotify oEmbed -> image), stored in the CoverCache as
+// "fav:<id>" so the browser loads them from /api/cover (CSP allows only 'self'). Every 2 h
+// (the daylist cover changes during the day). Returns uri -> "/api/cover/fav:<id>?v=<hash>".
+void refresh_favorite_covers(const Config &cfg, HttpClient &http, CoverCache &covers,
+                             std::map<std::string, std::string> &images) {
+  for (const auto &fav : cfg.media_favorites) {
+    auto colon = fav.uri.rfind(':');
+    if (colon == std::string::npos) continue;
+    std::string kind = fav.uri.substr(8, colon - 8), id = fav.uri.substr(colon + 1); // spotify:<kind>:<id>
+    auto meta = http.get("https://open.spotify.com/oembed?url=https://open.spotify.com/" + kind + "/" + id,
+                         {"User-Agent: Mozilla/5.0 (home dashboard)"});
+    if (!meta.ok()) continue;
+    auto j = nlohmann::json::parse(meta.body, nullptr, false);
+    if (!j.is_object() || !j.contains("thumbnail_url") || !j["thumbnail_url"].is_string()) continue;
+    std::string url = j["thumbnail_url"];
+    const std::string key = "fav:" + id;
+    if (covers.source(key) != url) {
+      auto img = http.get(url, {"User-Agent: Mozilla/5.0 (home dashboard)"});
+      if (!img.ok() || img.body.size() > 2'000'000) continue;
+      std::string mime = img.content_type.rfind("image/", 0) == 0 ? img.content_type : "image/jpeg";
+      covers.put(key, {url, mime, std::move(img.body)});
+    }
+    images[fav.uri] = "/api/cover/" + key + "?v=" + std::to_string(std::hash<std::string>{}(url) % 1000000);
+  }
+}
+
 void worker(const Config &cfg, CommandQueue &commands, CoverCache &covers,
             CollectedState &collected, PrefsStore &prefs, AutomationBus &bus,
             std::function<void(std::string)> publish) {
   HomeAssistant ha(cfg, covers);
   SystemStats sys(cfg.disk_path);
   Proxmox pve(cfg);
+  HttpClient fav_http;
+  std::map<std::string, std::string> fav_images; // uri -> cover path
+  Clock::time_point next_fav_covers{};
   Voice voice(cfg, ha);
   Automations automations(cfg, ha, prefs, bus);
 
@@ -220,8 +252,13 @@ void worker(const Config &cfg, CommandQueue &commands, CoverCache &covers,
       }
     }
     sys.fill(snap.mutable_server());
+    if (Clock::now() >= next_fav_covers) {
+      next_fav_covers = Clock::now() + std::chrono::hours(2);
+      refresh_favorite_covers(cfg, fav_http, covers, fav_images);
+    }
     for (const auto &fav : cfg.media_favorites) {
       auto *f = snap.add_media_favorites();
+      if (auto img = fav_images.find(fav.uri); img != fav_images.end()) f->set_image(img->second);
       f->set_group(fav.group);
       f->set_name(fav.name);
       f->set_media_id(fav.uri);

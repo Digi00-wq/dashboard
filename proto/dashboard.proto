@@ -32,6 +32,7 @@ message MediaFavorite {
   string name = 1;
   string media_id = 2; // e.g. spotify:playlist:37i9dQZF1DWWQRwui0ExPn
   string group = 3;    // section in the UI, e.g. "Für dich" / "Fokus" (empty = default)
+  string image = 4;    // cover thumbnail served by the backend (/api/cover/fav:<id>?v=..), empty if none
 }
 
 // Proxmox VE cluster read with a read-only API token.
