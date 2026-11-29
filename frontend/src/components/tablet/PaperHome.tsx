@@ -2,7 +2,7 @@
 // a room header with presence/light level and an all-lights switch, scene buttons (Scenes.tsx),
 // large lamp tiles (tap
 // toggles, slider under a lit lamp sets brightness), then music: the player while something
-// plays and the quick start (MediaStart.tsx). Sends Command.light / allLights like Lamps.tsx.
+// plays and the quick start (MediaStart.tsx) next to it, cropped to the player's height. Sends Command.light / allLights like Lamps.tsx.
 
 import { For, Show } from "solid-js";
 import type { Dashboard, Lamp } from "../../proto/dashboard";
@@ -57,7 +57,7 @@ export function PaperHome(props: { d: Dashboard; now: number }) {
           {(m) => (
             <section class="phome-music">
               <h2 class="phome-title">{t("music")}</h2>
-              <div class="phome-music-grid">
+              <div class="phome-music-grid" classList={{ paired: isActive(m) && props.d.mediaFavorites.length > 0 }}>
                 <Show when={isActive(m)}>
                   <MediaCard media={m} now={props.now} />
                 </Show>

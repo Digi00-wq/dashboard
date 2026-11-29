@@ -11,6 +11,8 @@ import {
   nightEnabled,
   nightFrom,
   nightTo,
+  recordOn,
+  setRecordOn,
   setNavCollapsed,
   setNightEnabled,
   setNightFrom,
@@ -124,6 +126,9 @@ export function Settings(props: { pages: { id: string }[] }) {
             </div>
           </Row>
         </Show>
+        <Row label={t("recordMode")} hint={t("setRecordHint")}>
+          <Switch checked={recordOn()} onChange={setRecordOn} label={t("recordMode")} />
+        </Row>
       </Section>
 
       <Section title={t("setBehaviour")} icon="tune">

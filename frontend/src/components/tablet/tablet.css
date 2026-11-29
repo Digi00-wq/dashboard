@@ -433,7 +433,59 @@
 /* ---------- home: two independent columns (no gaps from row heights) ---------- */
 .tablet-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .tablet-column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.media-start-devices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+/* media quick start: device select in the header, group tabs, list scrolls inside the card */
+.media-start { display: flex; flex-direction: column; min-height: 0; }
+.media-start .card-header { gap: 12px; }
+.media-start-device {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 55%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 18px;
+  color: var(--md-on-surface-variant);
+}
+.media-start-device select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--md-on-surface);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.media-start-device select:focus { outline: none; }
+.media-start-device:focus-within { border-color: var(--md-on-surface-variant); }
+.media-start-tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.media-start-tabs::-webkit-scrollbar { display: none; }
+.media-start-tab {
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+}
+.media-start-tab.selected { background: var(--md-primary); color: var(--md-on-primary); }
+.media-start-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -4px;
+  padding: 0 4px 2px;
+  /* soft fade at the bottom edge hints that the list scrolls */
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+}
+/* next to the player: as tall as the player, the list scrolls (contain: size = the card adds no height) */
+.phome-music-grid.paired { align-items: stretch; }
+.phome-music-grid.paired .media-start { contain: size; min-height: 340px; }
+.tablet.paper .media-start-tab { background: transparent; border: 1px solid var(--md-outline-variant); }
+.tablet.paper .media-start-tab.selected { background: var(--md-primary); border-color: var(--md-primary); }
 .media-start-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
 .media-start-item.has-image { padding: 6px 12px 6px 6px; gap: 12px; }
 .media-start-cover {
@@ -668,6 +720,177 @@
 .night-clock { font-size: 160px; line-height: 1; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -0.04em; }
 .tablet.paper .night-clock { font-family: var(--paper-serif); }
 .night-alarm { display: inline-flex; align-items: center; gap: 8px; font-size: 24px; color: #4f4940; }
+
+/* ---------- record mode (RecordPlayer.tsx) ---------- */
+.record {
+  --s: min(78vh, 46vw); /* deck size */
+  --deck: linear-gradient(160deg, #ebe4d4, #d8cdb7);
+  --deck-edge: #c6b99f;
+  --ink: #1d1b18;
+  --ink-soft: #6b6358;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(32px, 6vw, 96px);
+  padding: 32px;
+  background: radial-gradient(ellipse at 30% 40%, #f8f4ec, #e9e2d3 70%);
+  color: var(--ink);
+  animation: page-fade 600ms var(--md-ease);
+}
+.record.dim {
+  --deck: linear-gradient(160deg, #1d1b18, #121110);
+  --deck-edge: #2a2723;
+  --ink: #8a8172;
+  --ink-soft: #4f4940;
+  background: #000;
+}
+.record-deck {
+  position: relative;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  border-radius: calc(var(--s) * 0.06);
+  background: var(--deck);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 0 0 1px var(--deck-edge), 0 24px 48px -20px rgb(60 45 20 / 0.45);
+}
+.record.dim .record-deck { box-shadow: 0 0 0 1px var(--deck-edge); }
+.record-platter {
+  position: absolute;
+  left: 5%;
+  top: 10%;
+  width: 80%;
+  height: 80%;
+  border-radius: 50%;
+  background: #2b2925;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+/* fixed light reflection on top of the spinning vinyl */
+.record-platter::after {
+  content: "";
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  background: conic-gradient(from 30deg, transparent 0 8%, rgb(255 255 255 / 0.10) 13%, transparent 20% 52%, rgb(255 255 255 / 0.07) 58%, transparent 66%);
+  pointer-events: none;
+}
+.record-vinyl {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 34%, rgb(0 0 0 / 0.5) 34.5%, transparent 36%, transparent 95%, #000 96%),
+    repeating-radial-gradient(circle, #141414 0 1px, #1c1c1c 1px 3px);
+  animation: record-spin 1.8s linear infinite; /* 33 1/3 rpm */
+  animation-play-state: paused;
+}
+.record.playing .record-vinyl { animation-play-state: running; }
+@keyframes record-spin { to { transform: rotate(360deg); } }
+.record-label {
+  position: absolute;
+  inset: 32%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--paper-accent, #c8261b);
+  color: #f4f1ea;
+}
+.record-label img { width: 100%; height: 100%; object-fit: cover; }
+.record.dim .record-label img { filter: brightness(0.55) saturate(0.7); }
+/* spindle */
+.record-label::after {
+  content: "";
+  position: absolute;
+  width: 7%;
+  height: 7%;
+  border-radius: 50%;
+  background: #d9d4c8;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35);
+}
+.record-arm {
+  position: absolute;
+  left: 88%;
+  top: 10%;
+  width: 0;
+  height: 62%;
+  transform-origin: 0 0;
+  transition: transform 1.2s var(--md-ease);
+  filter: drop-shadow(4px 8px 6px rgb(0 0 0 / 0.3));
+}
+.record-arm-base {
+  position: absolute;
+  left: calc(var(--s) * -0.055);
+  top: calc(var(--s) * -0.055);
+  width: calc(var(--s) * 0.11);
+  height: calc(var(--s) * 0.11);
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #f4f1ea, #a9a294 70%);
+}
+.record.dim .record-arm-base { background: radial-gradient(circle at 40% 35%, #5a554c, #2a2723 70%); }
+.record-arm-rod {
+  position: absolute;
+  left: calc(var(--s) * -0.009);
+  top: 0;
+  width: calc(var(--s) * 0.018);
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #8e887c, #e9e5dc 45%, #9d978a);
+}
+.record.dim .record-arm-rod { background: linear-gradient(90deg, #3a3630, #6b655a 45%, #3a3630); }
+.record-arm-head {
+  position: absolute;
+  left: calc(var(--s) * -0.03);
+  bottom: calc(var(--s) * -0.05);
+  width: calc(var(--s) * 0.06);
+  height: calc(var(--s) * 0.085);
+  border-radius: 4px;
+  background: var(--ink);
+  transform: rotate(-18deg);
+}
+.record-light {
+  position: absolute;
+  left: 6%;
+  bottom: 5%;
+  width: calc(var(--s) * 0.022);
+  height: calc(var(--s) * 0.022);
+  border-radius: 50%;
+  background: #6b6358;
+}
+.record.playing .record-light { background: var(--paper-accent, #c8261b); box-shadow: 0 0 10px var(--paper-accent, #c8261b); }
+.record-info { flex: 0 1 520px; display: flex; flex-direction: column; gap: 10px; min-width: 280px; }
+.record-clock { margin-bottom: 18px; font-size: 22px; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.record-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--paper-serif, Georgia, serif);
+  font-size: clamp(34px, 4.6vw, 60px);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.record-artist { font-size: 20px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-progress { margin-top: 18px; }
+.record-progress-track { height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 18%, transparent); overflow: hidden; }
+.record-progress-fill { height: 100%; background: var(--ink); }
+.record-times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.record-controls { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+.record-btn { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; color: var(--ink); }
+.record-btn:active { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.record-btn.play { width: 72px; height: 72px; background: var(--ink); color: #f4f1ea; }
+.record.dim .record-btn.play { color: #000; }
+@media (orientation: portrait) {
+  .record { --s: min(82vw, 52vh); flex-direction: column; gap: 32px; }
+  .record-info { flex: none; width: min(100%, 520px); min-width: 0; align-items: center; text-align: center; }
+  .record-progress { align-self: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-vinyl { animation-duration: 6s; }
+}
 
 /* ---------- page transitions (Tablet.tsx data-dir + swipe drag) ---------- */
 .page-anim { transition: transform 220ms var(--md-ease); will-change: transform; }

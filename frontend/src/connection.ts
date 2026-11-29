@@ -1,14 +1,21 @@
 // Live dashboard data. Exposes `dashboard` (latest protobuf snapshot) and `status`.
+// Each snapshot is reconciled into a Solid store (keyed by entityId, otherwise by position), so
+// objects that didn't change keep their identity and <For> lists don't rebuild their DOM on every
+// update (that made icons and covers flicker).
 // connect()/disconnect() manage the transport, send() sends a Command to the backend.
 
 import { createSignal } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 import { Command, Dashboard, type DeepPartial } from "./proto/dashboard";
 import { me, refreshMe } from "./auth";
 
 // Connection state shown in the header chip.
 export type Status = "connecting" | "online" | "offline";
 
-const [dashboard, setDashboard] = createSignal<Dashboard | null>(null);
+const [store, setStore] = createStore<{ d: Dashboard | null }>({ d: null });
+const dashboard = () => store.d;
+const setDashboard = (d: Dashboard | null) =>
+  setStore("d", d === null ? null : reconcile(d, { key: "entityId", merge: true }));
 const [status, setStatus] = createSignal<Status>("connecting");
 export { dashboard, status };
 

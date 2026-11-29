@@ -2,12 +2,18 @@
 // (tablet.ts nightFrom/nightTo, default 22-06, can be switched off), after one minute without a
 // touch, a black screen with a dim clock and the next alarm covers the dashboard (bedside clock).
 // A tap hides it again for the next minute of inactivity.
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+// Record mode (Settings, tablet.ts recordOn): when music plays and the screen is idle for the same
+// minute, a turntable with the current song (RecordPlayer.tsx) is shown instead, at any time of
+// day (dimmed during the night hours). It stays open while its buttons are used and closes on a
+// tap elsewhere or when the player stops.
+import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { dashboard } from "../../connection";
 import { clock } from "../../format";
 import { t } from "../../i18n";
 import { Icon } from "../Icon";
-import { nightEnabled, nightFrom, nightTo } from "../../tablet";
+import { isActive } from "../MediaCard";
+import { nightEnabled, nightFrom, nightTo, recordOn } from "../../tablet";
+import { RecordPlayer } from "./RecordPlayer";
 
 const IDLE_MS = 60_000;
 
@@ -28,9 +34,30 @@ export function NightMode(props: { now: number }) {
     const from = nightFrom(), to = nightTo();
     return from > to ? h >= from || h < to : h >= from && h < to;
   };
-  const show = () => night() && props.now - lastTouch() > IDLE_MS;
+  const idle = () => props.now - lastTouch() > IDLE_MS;
+  const media = () => dashboard()?.glance?.media ?? [];
+  const playingMedia = () => media().find((m) => m.state === "playing");
+  const [recordId, setRecordId] = createSignal("");
+  createEffect(() => {
+    const p = playingMedia();
+    if (recordOn() && idle() && p && !recordId()) setRecordId(p.entityId);
+  });
+  const record = () => {
+    if (!recordOn()) return undefined;
+    const m = media().find((x) => x.entityId === recordId());
+    return m && isActive(m) ? m : undefined;
+  };
+  const closeRecord = () => {
+    setRecordId("");
+    setLastTouch(Date.now());
+  };
+  const show = () => night() && idle() && !record();
   const alarm = () => dashboard()?.glance?.nextAlarm;
   return (
+    <>
+    <Show when={record()}>
+      {(m) => <RecordPlayer media={m()} now={props.now} dim={night()} onClose={closeRecord} />}
+    </Show>
     <Show when={show()}>
       <button class="night" aria-label={t("nightWake")} onClick={() => setLastTouch(Date.now())}>
         <span class="night-clock">{clock(props.now)}</span>
@@ -44,5 +71,6 @@ export function NightMode(props: { now: number }) {
         </Show>
       </button>
     </Show>
+    </>
   );
 }
