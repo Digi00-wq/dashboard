@@ -153,7 +153,24 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DATETIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$")
 
 
-def add_todo(content, list_name=None, due=None, description=None, labels=None):
+def _duration(value, allow_remove=False):
+    """Minutes 1-1440 -> int; None if not given; 0 if removal ('0'/'none', update only)."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, str) and value.strip().lower() == "none":
+        value = 0
+    try:
+        m = int(str(value).strip())
+    except ValueError:
+        raise TodoError("duration must be whole minutes (1-1440)")
+    if m == 0 and allow_remove:
+        return 0
+    if not 1 <= m <= 1440:
+        raise TodoError("duration must be 1-1440 minutes" + (" (0 or 'none' removes it)" if allow_remove else ""))
+    return m
+
+
+def add_todo(content, list_name=None, due=None, description=None, labels=None, duration=None):
     content = (content or "").strip()
     if not content:
         raise TodoError("content is empty")
@@ -166,6 +183,9 @@ def add_todo(content, list_name=None, due=None, description=None, labels=None):
     if isinstance(labels, str):
         labels = [labels]
     labels = [l.strip() for l in (labels or []) if l and l.strip()][:10]
+    duration = _duration(duration)
+    if duration and not DATETIME_RE.match(due):
+        raise TodoError("duration needs a due time: due=YYYY-MM-DDTHH:MM")
 
     if TODOIST_TOKEN and is_todoist(entity):
         friendly = ha_state(entity).get("attributes", {}).get("friendly_name", entity)
@@ -178,6 +198,8 @@ def add_todo(content, list_name=None, due=None, description=None, labels=None):
             task["description"] = description
         if labels:
             task["labels"] = labels
+        if duration:
+            task["duration"], task["duration_unit"] = duration, "minute"
         http_json("Todoist", TODOIST_API + "/tasks", TODOIST_TOKEN, "POST", task)
         via = "Todoist"
     else:
@@ -190,6 +212,8 @@ def add_todo(content, list_name=None, due=None, description=None, labels=None):
             data["description"] = description
         if labels:
             raise TodoError("labels need a Todoist list and TODOIST_API_TOKEN")
+        if duration:
+            raise TodoError("duration needs a Todoist list and TODOIST_API_TOKEN")
         try:
             ha("POST", "/api/services/todo/add_item", data)
         except TodoError as e:
@@ -197,7 +221,7 @@ def add_todo(content, list_name=None, due=None, description=None, labels=None):
                 " (HA's Todoist create is broken; set TODOIST_API_TOKEN in the dashboard .env)")
             raise TodoError(str(e) + hint)
         via = "Home Assistant"
-    return (f"Added '{content}' to {entity} via {via}" + (f" (due {due})" if due else "")
+    return (f"Added '{content}' to {entity} via {via}" + (f" (due {due}" + (f", {duration} min" if duration else "") + ")" if due else "")
             + (f" [labels: {', '.join(labels)}]" if labels else ""))
 
 
@@ -208,9 +232,12 @@ def list_todos(list_name=None):
     items = (resp or {}).get("service_response", {}).get(entity, {}).get("items", [])
     if not items:
         return f"{entity}: no open items"
+    minutes = _todoist_durations(entity)
     lines = [f"{entity} ({len(items)} open):"]
     for it in items:
-        due = it.get("due")
+        due, mins = it.get("due"), minutes.get(str(it.get("uid")))
+        if due and mins:
+            due = f"{due[:16].replace('T', ' ')}, {mins} min"
         lines.append(f"- {it.get('summary', '')}" + (f" (due {due})" if due else ""))
     return "\n".join(lines)
 
@@ -235,6 +262,10 @@ def _match(items, task, title):
 
 
 def _todoist_task(entity, task):
+    return _match(_todoist_items(entity), task, lambda i: i.get("content", ""))
+
+
+def _todoist_items(entity):
     friendly = ha_state(entity).get("attributes", {}).get("friendly_name", entity)
     pid, cursor, items = todoist_project_id(friendly), None, []
     for _ in range(10):
@@ -244,7 +275,22 @@ def _todoist_task(entity, task):
         cursor = resp.get("next_cursor")
         if not cursor:
             break
-    return _match(items, task, lambda i: i.get("content", ""))
+    return items
+
+
+def _todoist_durations(entity):
+    """{task id: minutes} for a Todoist list (HA's todo items carry no duration); {} on errors."""
+    if not _todoist(entity):
+        return {}
+    try:
+        out = {}
+        for t in _todoist_items(entity):
+            d = t.get("duration") or {}
+            if d.get("amount"):
+                out[str(t["id"])] = d["amount"] * (1440 if d.get("unit") == "day" else 1)
+        return out
+    except TodoError:
+        return {}
 
 
 def _ha_item(entity, task):
@@ -269,17 +315,28 @@ def complete_todo(task, list_name=None):
     return f"Completed '{it['summary']}' ({entity})"
 
 
-def update_todo(task, list_name=None, content=None, due=None, description=None, labels=None):
-    """Change title/due/description/labels of an open task. due 'none' removes the date."""
+def update_todo(task, list_name=None, content=None, due=None, description=None, labels=None,
+                duration=None):
+    """Change title/due/description/labels/duration of an open task. due 'none' removes the date,
+    duration 0/'none' removes the duration."""
     entity = resolve_list(list_name)
     content, due = (content or "").strip()[:500], (due or "").strip()
     if due and due.lower() != "none" and not (DATE_RE.match(due) or DATETIME_RE.match(due)):
         raise TodoError("due must be YYYY-MM-DD, YYYY-MM-DDTHH:MM or 'none'")
     if isinstance(labels, str):
         labels = [labels]
+    duration = _duration(duration, allow_remove=True)
     if _todoist(entity):
         t = _todoist_task(entity, task)
         body = {}
+        if duration:  # needs a time: the new due, else the task's current one
+            cur = (t.get("due") or {}).get("date") or ""
+            if (due and not DATETIME_RE.match(due)) or (not due and "T" not in cur):
+                raise TodoError("duration needs a due time: due=YYYY-MM-DDTHH:MM"
+                                + ("" if due else " (the task has no time yet)"))
+            body["duration"], body["duration_unit"] = duration, "minute"
+        elif duration == 0:
+            body["duration"], body["duration_unit"] = None, None
         if content:
             body["content"] = content
         if due.lower() == "none":
@@ -298,6 +355,8 @@ def update_todo(task, list_name=None, content=None, due=None, description=None, 
         return f"Updated '{t['content']}' ({entity}): " + ", ".join(body)
     if labels:
         raise TodoError("labels need a Todoist list")
+    if duration is not None:
+        raise TodoError("duration needs a Todoist list")
     it = _ha_item(entity, task)
     data = {"entity_id": entity, "item": it["uid"]}
     if content:
@@ -349,6 +408,8 @@ TOOLS = [
                 "due": {"type": "string", "description": "Optional due date YYYY-MM-DD or "
                                                          "YYYY-MM-DDTHH:MM (Europe/Zurich)"},
                 "description": {"type": "string", "description": "Optional details/notes"},
+                "duration": {"type": "integer", "minimum": 1, "maximum": 1440,
+                             "description": "Optional duration in minutes (requires due with time)"},
                 "labels": {"type": "array", "items": {"type": "string"},
                            "description": "Optional Todoist labels (Todoist lists only). Prefer "
                                           "existing ones: next, waiting, dated, Sometime"},
@@ -385,7 +446,7 @@ def handle(msg):
         try:
             if p.get("name") == "add_todo":
                 text = add_todo(args.get("content"), args.get("list"), args.get("due"),
-                                args.get("description"), args.get("labels"))
+                                args.get("description"), args.get("labels"), args.get("duration"))
             elif p.get("name") == "list_todos":
                 text = list_todos(args.get("list"))
             else:
@@ -424,13 +485,14 @@ def cli(argv):
     a.add_argument("--due")
     a.add_argument("--description")
     a.add_argument("--label", action="append", dest="labels", help="repeatable")
+    a.add_argument("--duration", type=int, help="minutes, needs --due with time")
     l = sub.add_parser("list")
     l.add_argument("--list")
     sub.add_parser("lists")
     ns = ap.parse_args(argv)
     try:
         if ns.cmd == "add":
-            print(add_todo(ns.content, ns.list, ns.due, ns.description, ns.labels))
+            print(add_todo(ns.content, ns.list, ns.due, ns.description, ns.labels, ns.duration))
         elif ns.cmd == "list":
             print(list_todos(ns.list))
         else:
