@@ -965,6 +965,13 @@ json Collector::history_workouts(const std::string &user, int days) {
   return {{"workouts", list}};
 }
 
+// Effective end of a visit row `l`: its depart, else (iOS sometimes never reports
+// the departure) the arrival of the next visit; NULL only for the latest open one.
+#define VISIT_END_SQL                                                              \
+  "COALESCE(l.depart_ms, (SELECT MIN(COALESCE(n.arrive_ms, n.t)) FROM locations n " \
+  "WHERE n.user = l.user AND n.kind = 'visit' "                                    \
+  "AND COALESCE(n.arrive_ms, n.t) > COALESCE(l.arrive_ms, l.t)))"
+
 // GET /api/history/locations: points + visits of one day.
 json Collector::history_locations(const std::string &user, int y, int m, int d) {
   json points = json::array(), visits = json::array();
@@ -993,10 +1000,10 @@ json Collector::history_locations(const std::string &user, int y, int m, int d) 
       points = std::move(thin);
     }
     // Visits overlapping the day (still open ones too).
-    Stmt v(db_, "SELECT arrive_ms, depart_ms, lat, lon FROM locations WHERE user = ? "
-                "AND kind = 'visit' AND COALESCE(arrive_ms, t) < ? "
-                "AND COALESCE(depart_ms, 9223372036854775807) >= ? "
-                "ORDER BY COALESCE(arrive_ms, t)");
+    Stmt v(db_, "SELECT * FROM (SELECT l.arrive_ms, " VISIT_END_SQL " AS end_ms, l.lat, "
+                "l.lon, COALESCE(l.arrive_ms, l.t) AS start_ms FROM locations l "
+                "WHERE l.user = ? AND l.kind = 'visit' AND COALESCE(l.arrive_ms, l.t) < ?) "
+                "WHERE COALESCE(end_ms, 9223372036854775807) >= ? ORDER BY start_ms");
     if (v) {
       v.bind(1, user);
       v.bind(2, to);
@@ -1027,10 +1034,10 @@ void Collector::load_stays(const std::string &user, int64_t from, int64_t now,
       timeline.push_back({p.int64(0), sqlite3_column_double(p.get(), 1),
                           sqlite3_column_double(p.get(), 2)});
   }
-  // CLVisits: exact arrive/depart (depart NULL = still there).
-  Stmt v(db_, "SELECT COALESCE(arrive_ms, t), depart_ms, lat, lon FROM locations "
-              "WHERE user = ? AND kind = 'visit' "
-              "AND COALESCE(depart_ms, 9223372036854775807) >= ?");
+  // CLVisits: exact arrive/depart (end NULL = still there; see VISIT_END_SQL).
+  Stmt v(db_, "SELECT * FROM (SELECT COALESCE(l.arrive_ms, l.t), " VISIT_END_SQL
+              " AS end_ms, l.lat, l.lon FROM locations l WHERE l.user = ? AND l.kind = 'visit') "
+              "WHERE COALESCE(end_ms, 9223372036854775807) >= ?");
   if (v) {
     v.bind(1, user);
     v.bind(2, from);
