@@ -19,6 +19,9 @@ follow-up, or when you finish work that leaves something only they can do
   `HA_TODO_ENTITIES` are allowed.
 - `due`: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, local time Europe/Zurich. Omit if no date was given —
   don't invent deadlines. Convert relative dates ("Friday", "morgen") yourself.
+- A task with a time **and** a duration (hub `todo_add`/`todo_update` `duration`) turns on the hub's
+  Fokus-Schutz for that time window (distraction sites blocked on his computers). Only set a duration
+  when he really plans to work on it then.
 - `labels` (Todoist lists only, use the existing ones): `next` = do soon, `dated` = bound to a
   date/deadline, `waiting` = blocked on someone else, `Sometime` = no rush.
 - `content`: short, actionable, in the language the owner used (usually German),
