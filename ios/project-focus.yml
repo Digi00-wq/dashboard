@@ -1,0 +1,41 @@
+# HomeCollect WITH Fokus-Schutz (Screen Time API). Needs a paid Apple Developer
+# account: `xcodegen generate --spec project-focus.yml`. Plain project.yml builds
+# without it (Personal Team). Plan: ../docs/ios-focus-plan.md.
+include: [project.yml]
+targets:
+  HomeCollect:
+    dependencies:
+      - target: HomeCollectFocusMonitor
+        embed: true
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) FOCUS_SCREEN_TIME
+    entitlements:
+      properties:
+        com.apple.developer.family-controls: true
+
+  # iOS wakes this when a scheduled focus block starts/ends and it turns the
+  # Screen Time shield on/off (FocusShared/FocusStore.swift).
+  HomeCollectFocusMonitor:
+    type: app-extension
+    platform: iOS
+    sources: [HomeCollectFocusMonitor, Shared/SharedStore.swift, FocusShared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ch.diego.homecollect.focusmonitor
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: "YES"
+    info:
+      path: HomeCollectFocusMonitor/Info.plist
+      properties:
+        CFBundleDisplayName: HomeCollect Fokus
+        AppGroupID: group.ch.diego.homecollect
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).FocusMonitor
+    entitlements:
+      path: HomeCollectFocusMonitor/HomeCollectFocusMonitor.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups: [group.ch.diego.homecollect]
