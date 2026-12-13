@@ -1,6 +1,6 @@
 # Plan: Fokus-Schutz on iPhone (HomeCollect)
 
-Status: plan, nothing built yet (2026-12-13).
+Status (2026-12-13): step 1 written (untested, needs a build on the Mac). Steps 2–4 open.
 Goal: the same Fokus-Schutz as on the PCs (agent-hub/hub/focus.py). While a time-blocked Todoist
 task or an agent session (focus_start) is running, distracting apps and sites on the iPhone are blocked.
 Also add rough usage data so the hub can suggest what to block.
@@ -37,6 +37,7 @@ Also add rough usage data so the hub can suggest what to block.
      `shield.applications`, `shield.applicationCategories`, `shield.webDomains`.
    - `intervalDidEnd` → clear the store (only the named store; manual blocks stay).
    - `eventDidReachThreshold` → append the usage event to the App Group outbox (see Usage).
+   - Daily limits: "block group X after N min/day" = threshold event → shield until midnight.
 
 ## Server
 - Hub (agent-hub/hub/focus.py): already computes the windows. New: publish `phone_plan()`:
@@ -58,7 +59,7 @@ Also add rough usage data so the hub can suggest what to block.
   Otherwise the next BG refresh picks it up (can take a while). Known gap, accepted for now.
 
 ## Usage (instead of reading Screen Time)
-- Per group, plus for single apps Diego picks and names ("TikTok"): DeviceActivityEvents with
+- All iOS categories automatically (no picking needed), plus per group, plus for single apps Diego picks and names ("TikTok"): DeviceActivityEvents with
   daily thresholds of 15/30/60/120 min. Each event that is reached → `{date, label, minutes}` → server.
 - Result: e.g. "Social 2h+ yesterday, TikTok 60+ min". Enough for suggestions ("block Social
   from 21:00 on weekdays") without Apple handing out names.

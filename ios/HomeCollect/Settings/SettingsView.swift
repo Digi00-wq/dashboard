@@ -2,7 +2,7 @@ import CoreLocation
 import SwiftUI
 import UIKit
 
-/// Settings tab: account, app lock, language, what this iPhone collects and
+/// Settings tab: account, app lock, Fokus-Schutz, language, what this iPhone collects and
 /// the server-side preferences (notifications, home automation, experiments).
 struct SettingsView: View {
     @EnvironmentObject private var engine: SyncEngine
@@ -28,6 +28,7 @@ struct SettingsView: View {
                 accountSection
                 securitySection
                 languageSection
+                focusSection
                 if engine.canCollect { collectSection }
                 if store.prefs != nil {
                     notificationsSection
@@ -97,6 +98,20 @@ struct SettingsView: View {
             Text("Security")
         } footer: {
             Text("Asks for Face ID when the app is opened. If Face ID is not available or fails, you can use your iPhone passcode instead.")
+        }
+    }
+
+    // MARK: Focus
+
+    private var focusSection: some View {
+        Section {
+            NavigationLink {
+                FocusSettingsView()
+            } label: {
+                Label("Fokus-Schutz", systemImage: "moon.circle")
+            }
+        } footer: {
+            Text("Blocks distracting apps and websites during focus blocks.")
         }
     }
 

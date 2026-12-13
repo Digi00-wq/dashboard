@@ -28,6 +28,7 @@ struct HomeCollectApp: App {
             switch phase {
             case .active:
                 AppLock.shared.sceneBecameActive()
+                FocusController.shared.refresh() // fix a missed focus end
                 guard engine.signedIn else { break }
                 LiveStore.shared.reconnectIfNeeded()
                 AppNotifier.shared.ensureRunning()
