@@ -1,8 +1,9 @@
 # XcodeGen spec: `xcodegen generate` creates HomeCollect.xcodeproj from this.
 # IDs are written out literally (no build variables):
-#   app ch.diego.homecollect, widget ch.diego.homecollect.widgets,
-#   focus monitor ch.diego.homecollect.focusmonitor,
-#   App Group group.ch.diego.homecollect.
+#   app ch.diegojimenez.homecollect, widget ch.diegojimenez.homecollect.widgets,
+#   focus monitor ch.diegojimenez.homecollect.focusmonitor,
+#   App Group group.ch.diegojimenez.homecollect.
+#   (Was ch.diego.*: those IDs belong to the old Personal Team, the paid team needs its own.)
 # Before building: in Xcode pick your team for ALL targets (HomeCollect,
 #   HomeCollectWidgets, + HomeCollectFocusMonitor with project-focus.yml) under Signing & Capabilities.
 # Fokus-Schutz (Screen Time API) is OFF by default: Family Controls needs a paid
@@ -33,7 +34,7 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ch.diego.homecollect
+        PRODUCT_BUNDLE_IDENTIFIER: ch.diegojimenez.homecollect
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -45,9 +46,9 @@ targets:
         CFBundleLocalizations: [en, de]
         CFBundleAllowMixedLocalizations: true
         CFBundleURLTypes:
-          - CFBundleURLName: ch.diego.homecollect
+          - CFBundleURLName: ch.diegojimenez.homecollect
             CFBundleURLSchemes: [homecollect]
-        AppGroupID: group.ch.diego.homecollect # read at runtime (Shared/SharedStore.swift)
+        AppGroupID: group.ch.diegojimenez.homecollect # read at runtime (Shared/SharedStore.swift)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSFaceIDUsageDescription: >-
@@ -71,7 +72,7 @@ targets:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
         com.apple.developer.healthkit.background-delivery: true
-        com.apple.security.application-groups: [group.ch.diego.homecollect]
+        com.apple.security.application-groups: [group.ch.diegojimenez.homecollect]
 
   # Control Center control "Lights" (iOS 18+). Reads the server address and
   # device token the app shares through the App Group.
@@ -82,7 +83,7 @@ targets:
     sources: [HomeCollectWidgets, Shared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ch.diego.homecollect.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: ch.diegojimenez.homecollect.widgets
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: "YES"
@@ -93,7 +94,7 @@ targets:
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, de]
         CFBundleAllowMixedLocalizations: true
-        AppGroupID: group.ch.diego.homecollect
+        AppGroupID: group.ch.diegojimenez.homecollect
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         NSAppTransportSecurity:
@@ -101,4 +102,4 @@ targets:
     entitlements:
       path: HomeCollectWidgets/HomeCollectWidgets.entitlements
       properties:
-        com.apple.security.application-groups: [group.ch.diego.homecollect]
+        com.apple.security.application-groups: [group.ch.diegojimenez.homecollect]

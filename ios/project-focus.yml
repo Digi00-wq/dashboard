@@ -22,7 +22,7 @@ targets:
     sources: [HomeCollectFocusMonitor, Shared/SharedStore.swift, FocusShared]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ch.diego.homecollect.focusmonitor
+        PRODUCT_BUNDLE_IDENTIFIER: ch.diegojimenez.homecollect.focusmonitor
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: "YES"
@@ -30,7 +30,7 @@ targets:
       path: HomeCollectFocusMonitor/Info.plist
       properties:
         CFBundleDisplayName: HomeCollect Fokus
-        AppGroupID: group.ch.diego.homecollect
+        AppGroupID: group.ch.diegojimenez.homecollect
         NSExtension:
           NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).FocusMonitor
@@ -38,4 +38,4 @@ targets:
       path: HomeCollectFocusMonitor/HomeCollectFocusMonitor.entitlements
       properties:
         com.apple.developer.family-controls: true
-        com.apple.security.application-groups: [group.ch.diego.homecollect]
+        com.apple.security.application-groups: [group.ch.diegojimenez.homecollect]
