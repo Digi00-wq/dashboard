@@ -28,9 +28,7 @@ struct SettingsView: View {
                 accountSection
                 securitySection
                 languageSection
-                #if FOCUS_SCREEN_TIME
                 focusSection
-                #endif
                 if engine.canCollect { collectSection }
                 if store.prefs != nil {
                     notificationsSection
@@ -105,7 +103,6 @@ struct SettingsView: View {
 
     // MARK: Focus
 
-    #if FOCUS_SCREEN_TIME
     private var focusSection: some View {
         Section {
             NavigationLink {
@@ -117,7 +114,6 @@ struct SettingsView: View {
             Text("Blocks distracting apps and websites during focus blocks.")
         }
     }
-    #endif
 
     // MARK: Language
 

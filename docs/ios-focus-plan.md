@@ -1,6 +1,6 @@
 # Plan: Fokus-Schutz on iPhone (HomeCollect)
 
-Status (2026-12-13): step 1 written, OFF by default (ios/project-focus.yml). Blocked: Family Controls needs a paid Apple Developer account; Diego signs with a free Personal Team.
+Status (2026-12-15): step 1 built into the app (always on; signed with the paid team of Diego's mother, IDs ch.diegojimenez.*). Steps 2–4 open.
 Goal: the same Fokus-Schutz as on the PCs (agent-hub/hub/focus.py). While a time-blocked Todoist
 task or an agent session (focus_start) is running, distracting apps and sites on the iPhone are blocked.
 Also add rough usage data so the hub can suggest what to block.

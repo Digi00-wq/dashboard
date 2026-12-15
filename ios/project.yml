@@ -5,11 +5,9 @@
 #   App Group group.ch.diegojimenez.homecollect.
 #   (Was ch.diego.*: those IDs belong to the old Personal Team, the paid team needs its own.)
 # Before building: in Xcode pick your team for ALL targets (HomeCollect,
-#   HomeCollectWidgets, + HomeCollectFocusMonitor with project-focus.yml) under Signing & Capabilities.
-# Fokus-Schutz (Screen Time API) is OFF by default: Family Controls needs a paid
-#   Apple Developer account (Personal Teams can't sign it). To turn it on:
-#   `xcodegen generate --spec project-focus.yml` (adds the entitlement, the
-#   HomeCollectFocusMonitor extension and the FOCUS_SCREEN_TIME flag).
+#   HomeCollectWidgets, HomeCollectFocusMonitor) under Signing & Capabilities.
+# Fokus-Schutz (Screen Time API) needs the Family Controls capability = a paid
+#   Apple Developer team (Personal Teams can't sign it).
 name: HomeCollect
 options:
   deploymentTarget:
@@ -31,6 +29,8 @@ targets:
     sources: [HomeCollect, Shared, FocusShared]
     dependencies:
       - target: HomeCollectWidgets
+        embed: true
+      - target: HomeCollectFocusMonitor
         embed: true
     settings:
       base:
@@ -72,6 +72,7 @@ targets:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
         com.apple.developer.healthkit.background-delivery: true
+        com.apple.developer.family-controls: true
         com.apple.security.application-groups: [group.ch.diegojimenez.homecollect]
 
   # Control Center control "Lights" (iOS 18+). Reads the server address and
@@ -102,4 +103,30 @@ targets:
     entitlements:
       path: HomeCollectWidgets/HomeCollectWidgets.entitlements
       properties:
+        com.apple.security.application-groups: [group.ch.diegojimenez.homecollect]
+
+  # Fokus-Schutz: iOS wakes this when a scheduled focus block starts/ends and it turns the
+  # Screen Time shield on/off (FocusShared/FocusStore.swift).
+  HomeCollectFocusMonitor:
+    type: app-extension
+    platform: iOS
+    sources: [HomeCollectFocusMonitor, Shared/SharedStore.swift, FocusShared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ch.diegojimenez.homecollect.focusmonitor
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: "YES"
+    info:
+      path: HomeCollectFocusMonitor/Info.plist
+      properties:
+        CFBundleDisplayName: HomeCollect Fokus
+        AppGroupID: group.ch.diegojimenez.homecollect
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).FocusMonitor
+    entitlements:
+      path: HomeCollectFocusMonitor/HomeCollectFocusMonitor.entitlements
+      properties:
+        com.apple.developer.family-controls: true
         com.apple.security.application-groups: [group.ch.diegojimenez.homecollect]
