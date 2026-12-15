@@ -3746,6 +3746,86 @@
           }
         }
       }
+    },
+    "No limits today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute keine Limits"
+          }
+        }
+      }
+    },
+    "Daily limits" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tageslimits"
+          }
+        }
+      }
+    },
+    "Set by the assistant every morning. When a group's time is used up, it stays blocked until midnight." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzt der Assistent jeden Morgen. Ist die Zeit einer Gruppe aufgebraucht, bleibt sie bis Mitternacht gesperrt."
+          }
+        }
+      }
+    },
+    "Choose all categories" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Kategorien auswählen"
+          }
+        }
+      }
+    },
+    "Tracked" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasst"
+          }
+        }
+      }
+    },
+    "Total screen time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesamte Bildschirmzeit"
+          }
+        }
+      }
+    },
+    "Tick all categories once so the assistant also sees your total screen time. Apple only reports levels (15, 30, 60 min ...), not exact times or app names." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einmal alle Kategorien aus, damit der Assistent auch deine gesamte Bildschirmzeit sieht. Apple meldet nur Stufen (15, 30, 60 Min. …), keine genauen Zeiten oder App-Namen."
+          }
+        }
+      }
+    },
+    "%@ min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Min."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

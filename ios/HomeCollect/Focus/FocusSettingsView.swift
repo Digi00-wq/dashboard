@@ -1,6 +1,6 @@
 // Settings > Fokus-Schutz: Screen Time permission, the app groups (picked with Apple's
 // FamilyActivityPicker; names of the picked apps are only shown by iOS, the app can't read
-// them) and a manual "focus now" block. Logic: FocusController.swift. Opened from SettingsView.
+// them), a manual "focus now" block, today's limits from the server and the "total" tracking. Logic: FocusController.swift. Opened from SettingsView.
 
 import FamilyControls
 import ManagedSettings
@@ -11,6 +11,8 @@ struct FocusSettingsView: View {
     @State private var editing: FocusGroup?
     @State private var minutes = 30
     @State private var confirmStop = false
+    @State private var pickingTotal = false
+    @State private var totalSelection = FamilyActivitySelection()
 
     var body: some View {
         Form {
@@ -18,11 +20,20 @@ struct FocusSettingsView: View {
                 permissionSection
             } else {
                 statusSection
+                limitsSection
                 groupsSection
+                trackingSection
             }
         }
         .navigationTitle("Fokus-Schutz")
-        .onAppear { focus.refresh() }
+        .onAppear {
+            focus.refresh()
+            totalSelection = focus.trackAll
+        }
+        .familyActivityPicker(isPresented: $pickingTotal, selection: $totalSelection)
+        .onChange(of: pickingTotal) { _, open in
+            if !open { focus.setTrackAll(totalSelection) }
+        }
         .sheet(item: $editing) { group in
             NavigationStack {
                 FocusGroupEditor(group: group) { focus.save($0) }
@@ -71,6 +82,42 @@ struct FocusSettingsView: View {
             Text("Status")
         } footer: {
             Text("Blocks all groups marked \"In focus\".")
+        }
+    }
+
+    private var limitsSection: some View {
+        Section {
+            if focus.limitNames.isEmpty {
+                Text("No limits today")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(focus.limitNames.sorted(by: { $0.key < $1.key }), id: \.key) { name, minutes in
+                    LabeledContent(name) { Text("\(minutes) min") }
+                }
+            }
+            if !focus.limitReason.isEmpty {
+                Text(focus.limitReason).font(.footnote).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Daily limits")
+        } footer: {
+            Text("Set by the assistant every morning. When a group's time is used up, it stays blocked until midnight.")
+        }
+    }
+
+    private var trackingSection: some View {
+        Section {
+            Button("Choose all categories") { pickingTotal = true }
+            LabeledContent("Tracked") {
+                Text("\(focus.trackAll.categoryTokens.count + focus.trackAll.applicationTokens.count) items")
+            }
+            if let last = focus.lastSync {
+                LabeledContent("Last sync") { Text(last, style: .relative) }
+            }
+        } header: {
+            Text("Total screen time")
+        } footer: {
+            Text("Tick all categories once so the assistant also sees your total screen time. Apple only reports levels (15, 30, 60 min ...), not exact times or app names.")
         }
     }
 

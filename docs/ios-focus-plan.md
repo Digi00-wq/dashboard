@@ -1,6 +1,6 @@
 # Plan: Fokus-Schutz on iPhone (HomeCollect)
 
-Status (2026-12-15): step 1 built into the app (always on; signed with the paid team of Diego's mother, IDs ch.diegojimenez.*). Steps 2–4 open.
+Status (2026-12-15): step 1 built into the app (always on; signed with the paid team of Diego's mother, IDs ch.diegojimenez.*). Daily limits + usage built (2026-12-15): app tracks levels per group + total, syncs with /api/focus/phone, hub tools focus_phone_usage/limits, VM job focus-limits (06:38, one haiku call, Discord DM). Todoist blocks on the phone (step 2) still open.
 Goal: the same Fokus-Schutz as on the PCs (agent-hub/hub/focus.py). While a time-blocked Todoist
 task or an agent session (focus_start) is running, distracting apps and sites on the iPhone are blocked.
 Also add rough usage data so the hub can suggest what to block.

@@ -1,6 +1,7 @@
 // DeviceActivity monitor extension for Fokus-Schutz. iOS wakes it when a scheduled
 // focus interval starts or ends (also while HomeCollect is not running) and it turns the
-// shield on/off via FocusStore (FocusShared/). Registered in project.yml as target
+// shield on/off via FocusStore (FocusShared/). Daily activity: usage levels are recorded and a
+// used-up limit blocks its group until midnight (FocusStore.handle). Registered in project.yml as target
 // HomeCollectFocusMonitor (NSExtensionPrincipalClass = FocusMonitor).
 
 import DeviceActivity
@@ -10,6 +11,12 @@ final class FocusMonitor: DeviceActivityMonitor {
     override func intervalDidStart(for activity: DeviceActivityName) {
         super.intervalDidStart(for: activity)
         FocusStore.reconcile()
+    }
+
+    override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name,
+                                         activity: DeviceActivityName) {
+        super.eventDidReachThreshold(event, activity: activity)
+        FocusStore.handle(event: event)
     }
 
     override func intervalDidEnd(for activity: DeviceActivityName) {

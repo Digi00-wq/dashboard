@@ -250,6 +250,7 @@ final class AppNotifier: NSObject, ObservableObject {
     }
 
     private func show(_ n: ServerNotification) async {
+        if n.tag == "hub-focus" { await FocusController.shared.sync() } // new limits
         let content = UNMutableNotificationContent()
         content.title = n.title
         content.body = n.message

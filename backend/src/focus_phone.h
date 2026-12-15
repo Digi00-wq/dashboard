@@ -1,0 +1,137 @@
+#pragma once
+
+// Fokus-Schutz on the iPhone (HomeCollect, ios/HomeCollect/Focus): the phone's group names and
+// usage levels, and the daily limits the assistant hub sets per group. web.cpp routes:
+//   PUT /api/focus/phone  (iPhone, device key)  {"groups":[name..], "usage":[{date,label,minutes}..]}
+//   GET /api/focus/phone  (iPhone or hub)       -> {"groups","limits","usage","limitsUpdated","reason"}
+//   PUT /api/focus/limits (hub, HUB_APPROVAL_TOKEN) {"limits":{"Social":60,..}, "reason"}
+// Usage comes from Screen Time threshold events, so `minutes` is a level reached (15, 30, 60, ...),
+// the highest one per day + label is kept, 21 days. Stored in DATA_DIR/focus_phone.json (0600).
+// Thread safe (web thread only today, but cheap to lock).
+
+#include "auth.h" // write_private_file
+
+#include <nlohmann/json.hpp>
+
+#include <chrono>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <mutex>
+#include <regex>
+#include <set>
+#include <string>
+
+class FocusPhone {
+public:
+  static constexpr int kKeepDays = 21;
+
+  void open(std::filesystem::path file) {
+    std::lock_guard lock(m_);
+    file_ = std::move(file);
+    std::ifstream f(file_);
+    if (!f) return;
+    auto j = nlohmann::json::parse(f, nullptr, false);
+    if (j.is_object()) doc_ = j;
+  }
+
+  nlohmann::json get() {
+    std::lock_guard lock(m_);
+    nlohmann::json out = doc_;
+    for (const char *k : {"groups", "usage"})
+      if (!out.contains(k)) out[k] = nlohmann::json::array();
+    if (!out.contains("limits")) out["limits"] = nlohmann::json::object();
+    return out;
+  }
+
+  // From the phone. Unknown keys ignored; bad entries skipped.
+  bool update_from_phone(const nlohmann::json &j, std::string &err) {
+    std::lock_guard lock(m_);
+    if (j.contains("groups")) {
+      if (!j["groups"].is_array() || j["groups"].size() > 30) return fail(err, "groups");
+      nlohmann::json g = nlohmann::json::array();
+      for (auto &n : j["groups"])
+        if (n.is_string() && valid_name(n.get<std::string>())) g.push_back(n);
+      doc_["groups"] = g;
+    }
+    if (j.contains("usage")) {
+      if (!j["usage"].is_array() || j["usage"].size() > 2000) return fail(err, "usage");
+      if (!doc_.contains("usage") || !doc_["usage"].is_array()) doc_["usage"] = nlohmann::json::array();
+      auto &usage = doc_["usage"];
+      static const std::regex date_re(R"(\d{4}-\d{2}-\d{2})");
+      for (auto &u : j["usage"]) {
+        if (!u.is_object()) continue;
+        std::string date = u.value("date", ""), label = u.value("label", "");
+        int minutes = u.contains("minutes") && u["minutes"].is_number_integer() ? u["minutes"].get<int>() : -1;
+        if (!std::regex_match(date, date_re) || !valid_name(label) || minutes < 0 || minutes > 1440) continue;
+        bool found = false;
+        for (auto &e : usage)
+          if (e.value("date", "") == date && e.value("label", "") == label) {
+            if (minutes > e.value("minutes", 0)) e["minutes"] = minutes;
+            found = true;
+            break;
+          }
+        if (!found) usage.push_back({{"date", date}, {"label", label}, {"minutes", minutes}});
+      }
+      prune();
+    }
+    doc_["phoneUpdated"] = now_ms();
+    return save(err);
+  }
+
+  // From the hub. Replaces all limits; 0 / missing = no limit for that group.
+  bool set_limits(const nlohmann::json &j, std::string &err) {
+    std::lock_guard lock(m_);
+    if (!j.contains("limits") || !j["limits"].is_object() || j["limits"].size() > 30) return fail(err, "limits");
+    nlohmann::json limits = nlohmann::json::object();
+    for (auto &[name, v] : j["limits"].items()) {
+      if (!valid_name(name) || !v.is_number_integer()) return fail(err, "limit " + name);
+      int m = v.get<int>();
+      if (m < 0 || m > 1440) return fail(err, "minutes " + name);
+      if (m > 0) limits[name] = m;
+    }
+    std::string reason = j.value("reason", "");
+    if (reason.size() > 300) return fail(err, "reason too long");
+    doc_["limits"] = limits;
+    doc_["reason"] = reason;
+    doc_["limitsUpdated"] = now_ms();
+    return save(err);
+  }
+
+private:
+  static bool fail(std::string &err, const std::string &what) {
+    err = "invalid " + what;
+    return false;
+  }
+  static bool valid_name(const std::string &s) {
+    return !s.empty() && s.size() <= 40 && s.find_first_of("\r\n\t") == std::string::npos;
+  }
+  static int64_t now_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::system_clock::now().time_since_epoch())
+        .count();
+  }
+  // Drops usage older than kKeepDays (dates compare as strings).
+  void prune() {
+    std::time_t t = std::time(nullptr) - kKeepDays * 86400;
+    char buf[11];
+    std::strftime(buf, sizeof buf, "%Y-%m-%d", std::localtime(&t));
+    nlohmann::json kept = nlohmann::json::array();
+    for (auto &e : doc_["usage"])
+      if (e.value("date", "") >= std::string(buf)) kept.push_back(e);
+    doc_["usage"] = kept;
+  }
+  bool save(std::string &err) {
+    if (file_.empty()) return true;
+    if (!auth::write_private_file(file_, doc_.dump(), err)) {
+      std::cerr << "[Focus] cannot save: " << err << "\n";
+      return false;
+    }
+    return true;
+  }
+
+  std::mutex m_;
+  std::filesystem::path file_;
+  nlohmann::json doc_ = nlohmann::json::object();
+};

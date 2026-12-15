@@ -2,7 +2,8 @@
 // and the DeviceActivity monitor extension (HomeCollectFocusMonitor/). Compiled into both
 // targets (project.yml: sources FocusShared). Groups and the current session live in the
 // App Group defaults (SharedStore.defaults), so the extension sees what the app picked.
-// Plan: docs/ios-focus-plan.md.
+// Also: daily Screen Time usage levels (threshold events) and the daily limits per group the
+// assistant sets on the server (FocusController.sync). Plan: docs/ios-focus-plan.md.
 
 import DeviceActivity
 import FamilyControls
@@ -46,11 +47,35 @@ extension ManagedSettingsStore.Name {
 extension DeviceActivityName {
     /// The local "focus now" block.
     static let focusNow = Self("focus.now")
+    /// Whole day, repeating: usage levels + daily limits (events below).
+    static let focusDaily = Self("focus.daily")
+}
+
+/// Usage level reached (from a Screen Time threshold event), uploaded to the server.
+struct FocusUsage: Codable, Equatable {
+    var date: String   // yyyy-MM-dd
+    var key: String    // group UUID or "total"
+    var minutes: Int
+}
+
+/// Daily event names: "use|<key>|<minutes>" = usage level, "limit|<group UUID>" = limit reached.
+enum FocusEvent {
+    static let levels = [15, 30, 45, 60, 90, 120, 180, 240, 300]
+    static let totalKey = "total"
+
+    static func use(_ key: String, _ minutes: Int) -> DeviceActivityEvent.Name {
+        .init("use|\(key)|\(minutes)")
+    }
+    static func limit(_ id: UUID) -> DeviceActivityEvent.Name { .init("limit|\(id.uuidString)") }
 }
 
 enum FocusStore {
     private static let groupsKey = "focus.groups"
     private static let sessionKey = "focus.session"
+    private static let trackAllKey = "focus.trackAll"
+    private static let limitsKey = "focus.limits"
+    private static let hitsKey = "focus.limitHits"
+    private static let usageKey = "focus.usage"
     private static var defaults: UserDefaults { SharedStore.defaults }
 
     static let defaultGroups = [
@@ -80,6 +105,62 @@ enum FocusStore {
         }
     }
 
+    /// All categories, picked once: tracked as "Total" screen time.
+    static var trackAll: FamilyActivitySelection {
+        get { decode(trackAllKey) ?? FamilyActivitySelection() }
+        set { encode(newValue, trackAllKey) }
+    }
+
+    /// Daily limits in minutes per group id (from the server, by group name).
+    static var limits: [UUID: Int] {
+        get { decode(limitsKey) ?? [:] }
+        set { encode(newValue, limitsKey) }
+    }
+
+    /// Groups whose daily limit was reached today.
+    static var limitHits: [UUID] {
+        get {
+            guard let h: LimitHits = decode(hitsKey), h.date == today() else { return [] }
+            return h.groups
+        }
+        set { encode(LimitHits(date: today(), groups: newValue), hitsKey) }
+    }
+
+    /// Usage levels not older than 3 days (uploaded by the app, server keeps the max).
+    static var usage: [FocusUsage] {
+        get { decode(usageKey) ?? [] }
+        set { encode(newValue, usageKey) }
+    }
+
+    static func recordUsage(key: String, minutes: Int) {
+        let d = today()
+        let cutoff = today(Date.now.addingTimeInterval(-3 * 86400))
+        var list = usage.filter { $0.date >= cutoff }
+        if let i = list.firstIndex(where: { $0.date == d && $0.key == key }) {
+            list[i].minutes = max(list[i].minutes, minutes)
+        } else {
+            list.append(FocusUsage(date: d, key: key, minutes: minutes))
+        }
+        usage = list
+    }
+
+    static func today(_ date: Date = .now) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    private struct LimitHits: Codable { var date: String; var groups: [UUID] }
+
+    private static func decode<T: Decodable>(_ key: String) -> T? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+    private static func encode<T: Encodable>(_ value: T, _ key: String) {
+        defaults.set(try? JSONEncoder().encode(value), forKey: key)
+    }
+
     // MARK: Shields
 
     /// Blocks everything in the given groups (replaces what the focus store blocked before).
@@ -104,15 +185,71 @@ enum FocusStore {
         ManagedSettingsStore(named: .focus).clearAllSettings()
     }
 
-    /// Re-applies or clears the shield to match the stored session. Called by the
-    /// extension on interval start/end and by the app when it comes to the foreground
-    /// (in case iOS skipped an interval callback).
+    /// Re-applies or clears the shield to match the stored session + today's used-up limits.
+    /// Called by the extension on interval start/end/limit events and by the app when it comes
+    /// to the foreground (in case iOS skipped a callback).
     static func reconcile(now: Date = .now) {
+        var ids = limitHits
         if let s = session, s.start <= now, now < s.end {
-            applyShield(groupIDs: s.groups)
-        } else {
-            if let s = session, s.end <= now { session = nil }
-            clearShield()
+            ids += s.groups
+        } else if let s = session, s.end <= now {
+            session = nil
+        }
+        if ids.isEmpty { clearShield() } else { applyShield(groupIDs: Array(Set(ids))) }
+    }
+
+    // MARK: Daily monitoring (usage levels + limits)
+
+    /// (Re)starts the daily activity with one event per usage level of every group and of
+    /// "total", plus one per limited group. Resets today's limit hits; with
+    /// includesPastActivity (iOS 17.4+) iOS re-counts today's usage at once.
+    static func restartDaily() throws {
+        var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
+        func event(_ sel: FamilyActivitySelection, _ minutes: Int) -> DeviceActivityEvent {
+            let threshold = DateComponents(minute: minutes)
+            if #available(iOS 17.4, *) {
+                return DeviceActivityEvent(applications: sel.applicationTokens,
+                                           categories: sel.categoryTokens,
+                                           webDomains: sel.webDomainTokens,
+                                           threshold: threshold, includesPastActivity: true)
+            }
+            return DeviceActivityEvent(applications: sel.applicationTokens,
+                                       categories: sel.categoryTokens,
+                                       webDomains: sel.webDomainTokens, threshold: threshold)
+        }
+        var tracked: [(String, FamilyActivitySelection)] =
+            groups.filter { !$0.isEmpty }.map { ($0.id.uuidString, $0.selection) }
+        let all = trackAll
+        if !all.categoryTokens.isEmpty || !all.applicationTokens.isEmpty {
+            tracked.append((FocusEvent.totalKey, all))
+        }
+        for (key, sel) in tracked {
+            for m in FocusEvent.levels { events[FocusEvent.use(key, m)] = event(sel, m) }
+        }
+        let lim = limits
+        for g in groups where !g.isEmpty {
+            if let m = lim[g.id], m > 0 { events[FocusEvent.limit(g.id)] = event(g.selection, m) }
+        }
+        limitHits = []
+        let center = DeviceActivityCenter()
+        center.stopMonitoring([.focusDaily])
+        reconcile()
+        guard !events.isEmpty else { return }
+        let schedule = DeviceActivitySchedule(
+            intervalStart: DateComponents(hour: 0, minute: 0),
+            intervalEnd: DateComponents(hour: 23, minute: 59, second: 59),
+            repeats: true)
+        try center.startMonitoring(.focusDaily, during: schedule, events: events)
+    }
+
+    /// Extension: a threshold event was reached.
+    static func handle(event: DeviceActivityEvent.Name) {
+        let parts = event.rawValue.split(separator: "|").map(String.init)
+        if parts.count == 3, parts[0] == "use", let m = Int(parts[2]) {
+            recordUsage(key: parts[1], minutes: m)
+        } else if parts.count == 2, parts[0] == "limit", let id = UUID(uuidString: parts[1]) {
+            if !limitHits.contains(id) { limitHits = limitHits + [id] }
+            reconcile()
         }
     }
 }

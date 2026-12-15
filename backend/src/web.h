@@ -9,6 +9,7 @@
 #include "config.h"
 #include "cover_cache.h"
 #include "dashboard.pb.h"
+#include "focus_phone.h"
 
 #include <App.h>
 #include <nlohmann/json.hpp>
@@ -55,6 +56,7 @@ private:
   // HomeCollect notifications: inbox, live stream, notification buttons.
   void notification_routes();
   void approval_routes(); // assistant hub approvals (approvals.h)
+  void focus_routes();    // iPhone Fokus-Schutz: usage + limits (focus_phone.h)
   // Admins only: GET /api/admin/overview (automations, config, notifications...).
   void admin_routes();
   // App notification streams connected/disconnected (newest last, loop thread).
@@ -118,6 +120,7 @@ private:
   auth::Sessions sessions_;
   auth::LoginLimiter limiter_;
   Collector collector_;
+  FocusPhone focus_phone_;
   // Work zone per user for GET /api/home (computed from the location history,
   // recomputed at most every 6 h). Web thread only.
   struct WorkCache {

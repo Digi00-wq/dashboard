@@ -2,7 +2,7 @@
 //   helpers (JSON responses, cookies, security headers) -> snapshot filtering per permission ->
 //   static files -> run()/request helpers -> SSE /api/events -> WebSocket /ws ->
 //   login + user admin -> HomeCollect (/api/collect, devices) -> app routes (history, prefs,
-//   presence, briefing) -> Claude bridge proxy -> notifications (+ hub approvals).
+//   presence, briefing) -> Claude bridge proxy -> notifications (+ hub approvals) -> iPhone Fokus-Schutz (/api/focus/*).
 // Every route: capture() request -> current_user() (cookie or Bearer) -> permission check.
 
 #include "web.h"
@@ -350,6 +350,7 @@ WebServer::WebServer(const Config &cfg, CommandQueue &commands, CoverCache &cove
   std::string err;
   if (!users_.load(err)) std::cerr << "[Auth] " << err << "\n";
   if (!collector_.open(err)) std::cerr << "[Collect] " << err << "\n";
+  focus_phone_.open(fs::path(cfg.data_dir) / "focus_phone.json");
   bus_.inbox.open(fs::path(cfg.data_dir) / "notifications.json");
   // Worker thread -> event loop -> the user's notification streams.
   bus_.inbox.on_new([this](const std::string &user, const json &n) {
@@ -1111,6 +1112,7 @@ void WebServer::collect_routes() {
   claude_routes();
   notification_routes();
   approval_routes();
+  focus_routes();
   admin_routes();
 }
 
@@ -1751,6 +1753,64 @@ void WebServer::approval_routes() {
     auto a = Approvals::instance().get(id);
     if (!a) return send_error(res, 404, "unknown_approval");
     send_json(res, 200, *a);
+  });
+}
+
+// iPhone Fokus-Schutz (focus_phone.h): the phone reports its group names + Screen Time usage
+// levels, the hub (Bearer HUB_APPROVAL_TOKEN) reads them and sets daily limits per group.
+// A limit change sends a quiet "hub-focus" notification so a running app syncs at once.
+void WebServer::focus_routes() {
+  auto hub_ok = [this](const Req &r) {
+    constexpr std::string_view prefix = "Bearer ";
+    if (cfg_.hub_approval_token.empty() || r.authorization.size() <= prefix.size() ||
+        std::string_view(r.authorization).substr(0, prefix.size()) != prefix)
+      return false;
+    return auth::constant_time_equal(r.authorization.substr(prefix.size()), cfg_.hub_approval_token);
+  };
+  // Only the owner's phone takes part (one person's Fokus-Schutz).
+  auto owner_phone = [this](const Req &r) {
+    const auth::User *u = current_user(r);
+    std::string owner = bus_.status().value("owner", json::object()).value("user", cfg_.owner_user);
+    return u && (u->mask() & auth::COLLECT) && u->name == owner;
+  };
+
+  app_.get("/api/focus/phone", [this, hub_ok, owner_phone](Res *res, uWS::HttpRequest *req) {
+    Req r = capture(res, req);
+    if (!hub_ok(r) && !owner_phone(r)) return send_error(res, 401, "unauthenticated");
+    send_json(res, 200, focus_phone_.get());
+  });
+
+  app_.put("/api/focus/phone", [this, owner_phone](Res *res, uWS::HttpRequest *req) {
+    with_json_body(res, req, [this, owner_phone](Res *res, Req &r, json &j, std::shared_ptr<bool>) {
+      if (!owner_phone(r)) return send_error(res, 401, "unauthenticated");
+      std::string err;
+      if (!focus_phone_.update_from_phone(j, err)) return send_error(res, 400, "invalid", {{"detail", err}});
+      send_json(res, 200, focus_phone_.get());
+    });
+  });
+
+  app_.put("/api/focus/limits", [this, hub_ok](Res *res, uWS::HttpRequest *req) {
+    with_json_body(res, req, [this, hub_ok](Res *res, Req &r, json &j, std::shared_ptr<bool>) {
+      if (!hub_ok(r)) return send_error(res, 401, "unauthenticated");
+      std::string err;
+      if (!focus_phone_.set_limits(j, err)) return send_error(res, 400, "invalid", {{"detail", err}});
+      json doc = focus_phone_.get();
+      std::string owner = bus_.status().value("owner", json::object()).value("user", cfg_.owner_user);
+      if (!owner.empty() && j.value("notify", true)) {
+        bool de = prefs_.get(owner).language != "en";
+        std::string text;
+        for (auto &[g, m] : doc["limits"].items())
+          text += (text.empty() ? "" : ", ") + g + " " + std::to_string(m.get<int>()) + " min";
+        if (text.empty()) text = de ? "keine Limits" : "no limits";
+        std::string reason = doc.value("reason", "");
+        if (!reason.empty()) text += "\n" + reason;
+        json data = {{"tag", "hub-focus"}, {"group", "hub"}};
+        json n = bus_.inbox.add(owner, de ? "Zeitlimits heute" : "Time limits today", text, data);
+        (void)n;
+      }
+      std::cout << "[Focus] limits set: " << doc["limits"].dump() << "\n";
+      send_json(res, 200, doc);
+    });
   });
 }
 
