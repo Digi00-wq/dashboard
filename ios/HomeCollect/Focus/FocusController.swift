@@ -27,12 +27,14 @@ final class FocusController: ObservableObject {
     /// Today's usage level per key (group UUID, "total", "app-<UUID>").
     @Published private(set) var todayUsage: [String: Int] = [:]
     private var syncing = false
+    private var needsRestart = false
     private var loop: Task<Void, Never>?
 
     /// DeviceActivity rejects intervals shorter than 15 minutes.
     static let durations = [15, 30, 60, 90, 120]
 
     private init() {
+        needsRestart = FocusStore.migrate()
         authorized = AuthorizationCenter.shared.authorizationStatus == .approved
     }
 
@@ -205,7 +207,10 @@ final class FocusController: ObservableObject {
         groups = FocusStore.groups
         apps = FocusStore.trackedApps
         loadUsage()
-        if authorized && !DeviceActivityCenter().activities.contains(.focusDaily) { restartDaily() }
+        if authorized && (needsRestart || !DeviceActivityCenter().activities.contains(.focusDaily)) {
+            needsRestart = false
+            restartDaily()
+        }
         startLoop()
         Task { await sync() }
     }

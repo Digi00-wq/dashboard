@@ -98,6 +98,8 @@ enum FocusStore {
     private static let hitsKey = "focus.limitHits"
     private static let usageKey = "focus.usage"
     private static let appsKey = "focus.trackedApps"
+    private static let restartKey = "focus.restartedAt"
+    private static let dataVersionKey = "focus.dataVersion"
     private static var defaults: UserDefaults { SharedStore.defaults }
 
     static let defaultGroups = [
@@ -152,6 +154,15 @@ enum FocusStore {
     static var usage: [FocusUsage] {
         get { decode(usageKey) ?? [] }
         set { encode(newValue, usageKey) }
+    }
+
+    /// Data from builds before the spurious-event fix is wrong: drop it once.
+    /// Returns true when it migrated (the daily monitoring must then be restarted).
+    static func migrate() -> Bool {
+        guard defaults.integer(forKey: dataVersionKey) < 2 else { return false }
+        usage = []
+        defaults.set(2, forKey: dataVersionKey)
+        return true
     }
 
     static func recordUsage(key: String, minutes: Int) {
@@ -245,18 +256,13 @@ enum FocusStore {
     // MARK: Daily monitoring (usage levels + limits)
 
     /// (Re)starts the daily activity with one event per usage level of every group and of
-    /// "total", plus one per limited group. Resets today's limit hits; with
-    /// includesPastActivity (iOS 17.4+) iOS re-counts today's usage at once.
+    /// "total", plus one per limited group. Resets today's limit hits. Counting starts at the
+    /// restart (no includesPastActivity: iOS then fires lots of thresholds at once, many wrong),
+    /// and events in the first 2 minutes after a restart are ignored (iOS bug: spurious events).
     static func restartDaily() throws {
         var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
         func event(_ sel: FamilyActivitySelection, _ minutes: Int) -> DeviceActivityEvent {
             let threshold = DateComponents(minute: minutes)
-            if #available(iOS 17.4, *) {
-                return DeviceActivityEvent(applications: sel.applicationTokens,
-                                           categories: sel.categoryTokens,
-                                           webDomains: sel.webDomainTokens,
-                                           threshold: threshold, includesPastActivity: true)
-            }
             return DeviceActivityEvent(applications: sel.applicationTokens,
                                        categories: sel.categoryTokens,
                                        webDomains: sel.webDomainTokens, threshold: threshold)
@@ -275,6 +281,7 @@ enum FocusStore {
             if let m = lim[g.id], m > 0 { events[FocusEvent.limit(g.id)] = event(g.selection, m) }
         }
         limitHits = []
+        defaults.set(Date.now.timeIntervalSince1970, forKey: restartKey)
         let center = DeviceActivityCenter()
         center.stopMonitoring([.focusDaily])
         reconcile()
@@ -306,6 +313,8 @@ enum FocusStore {
 
     /// Extension: a threshold event was reached.
     static func handle(event: DeviceActivityEvent.Name) {
+        let restarted = defaults.double(forKey: restartKey)
+        if Date.now.timeIntervalSince1970 - restarted < 120 { return } // spurious right after start
         let parts = event.rawValue.split(separator: "|").map(String.init)
         if parts.count == 3, parts[0] == "use", let m = Int(parts[2]) {
             recordUsage(key: parts[1], minutes: m)
