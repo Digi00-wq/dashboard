@@ -1,6 +1,6 @@
 // Settings > Fokus-Schutz: Screen Time permission, the app groups (picked with Apple's
 // FamilyActivityPicker; names of the picked apps are only shown by iOS, the app can't read
-// them), a manual "focus now" block, today's limits from the server and the "total" tracking. Logic: FocusController.swift. Opened from SettingsView.
+// them), a manual "focus now" block, today's limits from the server, "total" tracking and single tracked apps (TrackedAppsView). Logic: FocusController.swift. Opened from SettingsView.
 
 import FamilyControls
 import ManagedSettings
@@ -13,6 +13,8 @@ struct FocusSettingsView: View {
     @State private var confirmStop = false
     @State private var pickingTotal = false
     @State private var totalSelection = FamilyActivitySelection()
+    @State private var pickingApps = false
+    @State private var appsSelection = FamilyActivitySelection(includeEntireCategory: true)
 
     var body: some View {
         Form {
@@ -33,6 +35,14 @@ struct FocusSettingsView: View {
         .familyActivityPicker(isPresented: $pickingTotal, selection: $totalSelection)
         .onChange(of: pickingTotal) { _, open in
             if !open { focus.setTrackAll(totalSelection) }
+        }
+        .background {
+            // Second picker on its own view (one picker modifier per view).
+            Color.clear
+                .familyActivityPicker(isPresented: $pickingApps, selection: $appsSelection)
+                .onChange(of: pickingApps) { _, open in
+                    if !open { focus.addAllApps(appsSelection) }
+                }
         }
         .sheet(item: $editing) { group in
             NavigationStack {
@@ -111,13 +121,22 @@ struct FocusSettingsView: View {
             LabeledContent("Tracked") {
                 Text("\(focus.trackAll.categoryTokens.count + focus.trackAll.applicationTokens.count) items")
             }
+            Button("Track all apps") {
+                appsSelection = FamilyActivitySelection(includeEntireCategory: true)
+                pickingApps = true
+            }
+            NavigationLink {
+                TrackedAppsView()
+            } label: {
+                LabeledContent("Tracked apps") { Text("\(focus.apps.count)") }
+            }
             if let last = focus.lastSync {
                 LabeledContent("Last sync") { Text(last, style: .relative) }
             }
         } header: {
             Text("Total screen time")
         } footer: {
-            Text("Tick all categories once so the assistant also sees your total screen time. Apple only reports levels (15, 30, 60 min ...), not exact times or app names.")
+            Text("Tick all categories once so the assistant also sees your total screen time. \"Track all apps\": tick all categories, every app and website is then tracked on its own. Apple only reports levels (15, 30, 60 min ...) and never the app names: name the ones you use most in \"Tracked apps\".")
         }
     }
 
@@ -191,5 +210,47 @@ private struct FocusGroupEditor: View {
                 .disabled(group.name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
+    }
+}
+
+/// Every app tracked on its own, most used today first. iOS shows the real name (Label);
+/// the name field is what the server and the assistant see (else "App <n>").
+private struct TrackedAppsView: View {
+    @ObservedObject private var focus = FocusController.shared
+
+    private var sorted: [TrackedApp] {
+        focus.apps.sorted {
+            let a = focus.todayUsage[$0.key] ?? 0, b = focus.todayUsage[$1.key] ?? 0
+            return a != b ? a > b : $0.number < $1.number
+        }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(sorted) { app in
+                    HStack {
+                        if let t = app.app { Label(t).labelStyle(.iconOnly) }
+                        else if let t = app.web { Label(t).labelStyle(.iconOnly) }
+                        VStack(alignment: .leading) {
+                            if let t = app.app { Label(t).labelStyle(.titleOnly).font(.footnote) }
+                            else if let t = app.web { Label(t).labelStyle(.titleOnly).font(.footnote) }
+                            TextField(app.label, text: Binding(
+                                get: { app.name },
+                                set: { focus.rename(app, to: $0) }))
+                        }
+                        Spacer()
+                        if let m = focus.todayUsage[app.key] { Text("\(m)+ min").foregroundStyle(.secondary) }
+                    }
+                }
+                .onDelete { idx in
+                    let list = sorted
+                    focus.removeApps(Set(idx.map { list[$0].id }))
+                }
+            } footer: {
+                Text("Type the name of the apps you use most. The assistant only sees these names, the rest shows up as \"App 12\".")
+            }
+        }
+        .navigationTitle("Tracked apps")
     }
 }

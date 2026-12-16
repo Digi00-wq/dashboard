@@ -3826,6 +3826,66 @@
           }
         }
       }
+    },
+    "Track all apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Apps erfassen"
+          }
+        }
+      }
+    },
+    "Tracked apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasste Apps"
+          }
+        }
+      }
+    },
+    "%lld+ min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld+ Min."
+          }
+        }
+      }
+    },
+    "Only the first %lld apps can be tracked on their own." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur die ersten %lld Apps können einzeln erfasst werden."
+          }
+        }
+      }
+    },
+    "Type the name of the apps you use most. The assistant only sees these names, the rest shows up as \"App 12\"." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe den Namen der Apps ein, die du am meisten nutzt. Der Assistent sieht nur diese Namen, der Rest erscheint als „App 12“."
+          }
+        }
+      }
+    },
+    "Tick all categories once so the assistant also sees your total screen time. \"Track all apps\": tick all categories, every app and website is then tracked on its own. Apple only reports levels (15, 30, 60 min ...) and never the app names: name the ones you use most in \"Tracked apps\"." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einmal alle Kategorien aus, damit der Assistent deine gesamte Bildschirmzeit sieht. „Alle Apps erfassen“: alle Kategorien antippen, dann wird jede App und Website einzeln erfasst. Apple meldet nur Stufen (15, 30, 60 Min. …) und nie die App-Namen: benenne die meistgenutzten unter „Erfasste Apps“."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

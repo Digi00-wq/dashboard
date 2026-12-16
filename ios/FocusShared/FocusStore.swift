@@ -51,6 +51,22 @@ extension DeviceActivityName {
     static let focusDaily = Self("focus.daily")
 }
 
+/// One app or website tracked on its own (added in bulk with "track all apps").
+/// iOS never tells us its name: `name` is what Diego typed, else "App <number>".
+struct TrackedApp: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var number: Int
+    var name = ""
+    var app: ApplicationToken?
+    var web: WebDomainToken?
+
+    var key: String { "app-" + id.uuidString }
+    var label: String {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        return n.isEmpty ? (web != nil ? "Web \(number)" : "App \(number)") : n
+    }
+}
+
 /// Usage level reached (from a Screen Time threshold event), uploaded to the server.
 struct FocusUsage: Codable, Equatable {
     var date: String   // yyyy-MM-dd
@@ -61,6 +77,11 @@ struct FocusUsage: Codable, Equatable {
 /// Daily event names: "use|<key>|<minutes>" = usage level, "limit|<group UUID>" = limit reached.
 enum FocusEvent {
     static let levels = [15, 30, 45, 60, 90, 120, 180, 240, 300]
+    /// Single apps: fewer levels, so many apps fit (Apple allows ~20 activities).
+    static let appLevels = [15, 30, 60, 120]
+    static let appsPerActivity = 10
+    static let maxAppActivities = 17
+    static var maxApps: Int { appsPerActivity * maxAppActivities }
     static let totalKey = "total"
 
     static func use(_ key: String, _ minutes: Int) -> DeviceActivityEvent.Name {
@@ -76,6 +97,7 @@ enum FocusStore {
     private static let limitsKey = "focus.limits"
     private static let hitsKey = "focus.limitHits"
     private static let usageKey = "focus.usage"
+    private static let appsKey = "focus.trackedApps"
     private static var defaults: UserDefaults { SharedStore.defaults }
 
     static let defaultGroups = [
@@ -150,6 +172,28 @@ enum FocusStore {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: date)
+    }
+
+    static var trackedApps: [TrackedApp] {
+        get { decode(appsKey) ?? [] }
+        set { encode(newValue, appsKey) }
+    }
+
+    /// Adds every app / website of `selection` that is not tracked yet. Returns how many were new.
+    @discardableResult
+    static func addApps(from selection: FamilyActivitySelection) -> Int {
+        var list = trackedApps
+        let apps = Set(list.compactMap(\.app)), webs = Set(list.compactMap(\.web))
+        var next = (list.map(\.number).max() ?? 0) + 1
+        var added = 0
+        for t in selection.applicationTokens where !apps.contains(t) {
+            list.append(TrackedApp(number: next, app: t)); next += 1; added += 1
+        }
+        for t in selection.webDomainTokens where !webs.contains(t) {
+            list.append(TrackedApp(number: next, web: t)); next += 1; added += 1
+        }
+        trackedApps = list
+        return added
     }
 
     private struct LimitHits: Codable { var date: String; var groups: [UUID] }
@@ -234,12 +278,30 @@ enum FocusStore {
         let center = DeviceActivityCenter()
         center.stopMonitoring([.focusDaily])
         reconcile()
-        guard !events.isEmpty else { return }
         let schedule = DeviceActivitySchedule(
             intervalStart: DateComponents(hour: 0, minute: 0),
             intervalEnd: DateComponents(hour: 23, minute: 59, second: 59),
             repeats: true)
-        try center.startMonitoring(.focusDaily, during: schedule, events: events)
+        if !events.isEmpty { try center.startMonitoring(.focusDaily, during: schedule, events: events) }
+        try restartApps(schedule: schedule, event: event)
+    }
+
+    /// Single tracked apps, split over activities "focus.apps.<n>" (10 apps x 4 levels each).
+    private static func restartApps(schedule: DeviceActivitySchedule,
+                                    event: (FamilyActivitySelection, Int) -> DeviceActivityEvent) throws {
+        let center = DeviceActivityCenter()
+        center.stopMonitoring(center.activities.filter { $0.rawValue.hasPrefix("focus.apps.") })
+        let apps = Array(trackedApps.prefix(FocusEvent.maxApps))
+        for (n, start) in stride(from: 0, to: apps.count, by: FocusEvent.appsPerActivity).enumerated() {
+            var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
+            for a in apps[start..<min(start + FocusEvent.appsPerActivity, apps.count)] {
+                var sel = FamilyActivitySelection()
+                if let t = a.app { sel.applicationTokens = [t] }
+                if let t = a.web { sel.webDomainTokens = [t] }
+                for m in FocusEvent.appLevels { events[FocusEvent.use(a.key, m)] = event(sel, m) }
+            }
+            try center.startMonitoring(DeviceActivityName("focus.apps.\(n)"), during: schedule, events: events)
+        }
     }
 
     /// Extension: a threshold event was reached.

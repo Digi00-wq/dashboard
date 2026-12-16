@@ -23,6 +23,9 @@ final class FocusController: ObservableObject {
     @Published private(set) var limitNames: [String: Int] = [:]
     @Published private(set) var limitReason = ""
     @Published private(set) var lastSync: Date?
+    @Published private(set) var apps: [TrackedApp] = FocusStore.trackedApps
+    /// Today's usage level per key (group UUID, "total", "app-<UUID>").
+    @Published private(set) var todayUsage: [String: Int] = [:]
     private var syncing = false
     private var loop: Task<Void, Never>?
 
@@ -72,6 +75,35 @@ final class FocusController: ObservableObject {
         restartDaily()
     }
 
+    // MARK: Single apps
+
+    func addAllApps(_ selection: FamilyActivitySelection) {
+        let added = FocusStore.addApps(from: selection)
+        apps = FocusStore.trackedApps
+        if apps.count > FocusEvent.maxApps {
+            lastError = String(localized: "Only the first \(FocusEvent.maxApps) apps can be tracked on their own.")
+        }
+        if added > 0 { restartDaily() }
+    }
+
+    func rename(_ app: TrackedApp, to name: String) {
+        guard let i = apps.firstIndex(where: { $0.id == app.id }) else { return }
+        apps[i].name = String(name.prefix(40))
+        FocusStore.trackedApps = apps
+    }
+
+    func removeApps(_ ids: Set<UUID>) {
+        apps.removeAll { ids.contains($0.id) }
+        FocusStore.trackedApps = apps
+        restartDaily()
+    }
+
+    private func loadUsage() {
+        let today = FocusStore.today()
+        todayUsage = Dictionary(FocusStore.usage.filter { $0.date == today }.map { ($0.key, $0.minutes) },
+                                uniquingKeysWith: max)
+    }
+
     private func restartDaily() {
         guard authorized else { return }
         do { try FocusStore.restartDaily() } catch { lastError = error.localizedDescription }
@@ -95,7 +127,9 @@ final class FocusController: ObservableObject {
         guard authorized, !syncing, let api = SyncEngine.shared.apiClient else { return }
         syncing = true
         defer { syncing = false }
-        let names = Dictionary(uniqueKeysWithValues: groups.map { ($0.id.uuidString, $0.name) })
+        var names = Dictionary(uniqueKeysWithValues: groups.map { ($0.id.uuidString, $0.name) })
+        for a in apps { names[a.key] = a.label }
+        loadUsage()
         let usage: [[String: Any]] = FocusStore.usage.compactMap { u in
             let label = u.key == FocusEvent.totalKey ? "Total" : names[u.key]
             guard let label else { return nil }
@@ -169,6 +203,8 @@ final class FocusController: ObservableObject {
         FocusStore.reconcile()
         session = FocusStore.session
         groups = FocusStore.groups
+        apps = FocusStore.trackedApps
+        loadUsage()
         if authorized && !DeviceActivityCenter().activities.contains(.focusDaily) { restartDaily() }
         startLoop()
         Task { await sync() }
