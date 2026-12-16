@@ -276,11 +276,20 @@ enum FocusStore {
         for (key, sel) in tracked {
             for m in FocusEvent.levels { events[FocusEvent.use(key, m)] = event(sel, m) }
         }
+        // Counting restarts now, so today's usage so far (levels already recorded) is credited:
+        // limit reached -> blocked at once, else only the remaining minutes are watched.
         let lim = limits
+        let today = today()
+        let used = Dictionary(usage.filter { $0.date == today }.map { ($0.key, $0.minutes) },
+                              uniquingKeysWith: max)
+        var hits: [UUID] = []
         for g in groups where !g.isEmpty {
-            if let m = lim[g.id], m > 0 { events[FocusEvent.limit(g.id)] = event(g.selection, m) }
+            guard let m = lim[g.id], m > 0 else { continue }
+            let rest = m - (used[g.id.uuidString] ?? 0)
+            if rest <= 0 { hits.append(g.id) }
+            else { events[FocusEvent.limit(g.id)] = event(g.selection, max(rest, 1)) }
         }
-        limitHits = []
+        limitHits = hits
         defaults.set(Date.now.timeIntervalSince1970, forKey: restartKey)
         let center = DeviceActivityCenter()
         center.stopMonitoring([.focusDaily])
