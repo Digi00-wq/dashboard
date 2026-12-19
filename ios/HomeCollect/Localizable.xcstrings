@@ -3886,6 +3886,26 @@
           }
         }
       }
+    },
+    "Removed apps and websites stay blocked until midnight, then the change applies." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernte Apps und Websites bleiben bis Mitternacht gesperrt, dann gilt die Änderung."
+          }
+        }
+      }
+    },
+    "Changes that unblock something apply at midnight. The assistant can only see the group names, not which apps are in them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen, die etwas freigeben, gelten ab Mitternacht. Der Assistent sieht nur die Gruppennamen, nicht welche Apps darin sind."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

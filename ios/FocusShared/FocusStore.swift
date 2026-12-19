@@ -3,7 +3,8 @@
 // targets (project.yml: sources FocusShared). Groups and the current session live in the
 // App Group defaults (SharedStore.defaults), so the extension sees what the app picked.
 // Also: daily Screen Time usage levels (threshold events) and the daily limits per group the
-// assistant sets on the server (FocusController.sync). Plan: docs/ios-focus-plan.md.
+// assistant sets on the server (FocusController.sync). Loophole guards: used minutes survive
+// restarts (consumed), group changes that loosen a block wait until midnight (setGroups). Plan: docs/ios-focus-plan.md.
 
 import DeviceActivity
 import FamilyControls
@@ -88,6 +89,10 @@ enum FocusEvent {
         .init("use|\(key)|\(minutes)")
     }
     static func limit(_ id: UUID) -> DeviceActivityEvent.Name { .init("limit|\(id.uuidString)") }
+    /// Progress of a limited group since the last restart (every few minutes), see FocusStore.consumed.
+    static func progress(_ id: UUID, _ minutes: Int) -> DeviceActivityEvent.Name {
+        .init("prog|\(id.uuidString)|\(minutes)")
+    }
 }
 
 enum FocusStore {
@@ -100,6 +105,8 @@ enum FocusStore {
     private static let appsKey = "focus.trackedApps"
     private static let restartKey = "focus.restartedAt"
     private static let dataVersionKey = "focus.dataVersion"
+    private static let consumedKey = "focus.consumed"
+    private static let pendingKey = "focus.pendingGroups"
     private static var defaults: UserDefaults { SharedStore.defaults }
 
     static let defaultGroups = [
@@ -207,6 +214,83 @@ enum FocusStore {
         return added
     }
 
+    // MARK: Consumed minutes (survive restarts of the monitoring)
+
+    /// Today's used minutes per limited group. `base` = what was credited at the last restart
+    /// (iOS counts from 0 again then), progress events add to it. Max. one step is lost per restart.
+    private struct Consumed: Codable {
+        var date: String
+        var base: [UUID: Int] = [:]
+        var now: [UUID: Int] = [:]
+    }
+
+    private static var consumedState: Consumed {
+        get {
+            guard let c: Consumed = decode(consumedKey), c.date == today() else { return Consumed(date: today()) }
+            return c
+        }
+        set { encode(newValue, consumedKey) }
+    }
+
+    /// Minutes of `id` used today, as far as known (fine counter or usage level, whichever is higher).
+    static func consumed(_ id: UUID) -> Int {
+        let level = usage.filter { $0.date == today() && $0.key == id.uuidString }.map(\.minutes).max() ?? 0
+        return max(consumedState.now[id] ?? 0, level)
+    }
+
+    // MARK: Group changes that loosen a block wait until midnight
+
+    private struct Pending: Codable { var date: String; var groups: [FocusGroup] }
+
+    /// What Diego wants (applied at the first app start after midnight), nil = nothing waiting.
+    static var pendingGroups: [FocusGroup]? {
+        get { (decode(pendingKey) as Pending?)?.groups }
+        set {
+            if let newValue { encode(Pending(date: today(), groups: newValue), pendingKey) }
+            else { defaults.removeObject(forKey: pendingKey) }
+        }
+    }
+
+    /// Saves the wanted groups. Additions apply now; removing apps/sites, deleting a group or
+    /// taking it out of focus only from tomorrow (until then the old items stay in it).
+    /// Returns true when something waits for midnight.
+    @discardableResult
+    static func setGroups(_ wanted: [FocusGroup]) -> Bool {
+        let current = groups
+        var effective: [FocusGroup] = []
+        var loosens = false
+        for w in wanted {
+            guard let c = current.first(where: { $0.id == w.id }) else { effective.append(w); continue }
+            var e = w
+            let sel = w.selection, old = c.selection
+            if !old.applicationTokens.isSubset(of: sel.applicationTokens)
+                || !old.categoryTokens.isSubset(of: sel.categoryTokens)
+                || !old.webDomainTokens.isSubset(of: sel.webDomainTokens) {
+                loosens = true
+                e.selection.applicationTokens.formUnion(old.applicationTokens)
+                e.selection.categoryTokens.formUnion(old.categoryTokens)
+                e.selection.webDomainTokens.formUnion(old.webDomainTokens)
+            }
+            if c.inFocus && !w.inFocus { loosens = true; e.inFocus = true }
+            effective.append(e)
+        }
+        for c in current where !wanted.contains(where: { $0.id == c.id }) {
+            loosens = true
+            effective.append(c) // deleted: stays until midnight
+        }
+        groups = effective
+        pendingGroups = loosens ? wanted : nil
+        return loosens
+    }
+
+    /// App start: a waiting change from an earlier day is applied. Returns true if it did.
+    static func applyPendingIfDue() -> Bool {
+        guard let p: Pending = decode(pendingKey), p.date < today() else { return false }
+        groups = p.groups
+        defaults.removeObject(forKey: pendingKey)
+        return true
+    }
+
     private struct LimitHits: Codable { var date: String; var groups: [UUID] }
 
     private static func decode<T: Decodable>(_ key: String) -> T? {
@@ -276,19 +360,24 @@ enum FocusStore {
         for (key, sel) in tracked {
             for m in FocusEvent.levels { events[FocusEvent.use(key, m)] = event(sel, m) }
         }
-        // Counting restarts now, so today's usage so far (levels already recorded) is credited:
-        // limit reached -> blocked at once, else only the remaining minutes are watched.
+        // Counting restarts now: today's used minutes are credited (consumed). Limit reached ->
+        // blocked at once, else the remaining minutes are watched, with progress events every
+        // few minutes so the next restart loses at most one step.
         let lim = limits
-        let today = today()
-        let used = Dictionary(usage.filter { $0.date == today }.map { ($0.key, $0.minutes) },
-                              uniquingKeysWith: max)
+        var state = consumedState
         var hits: [UUID] = []
         for g in groups where !g.isEmpty {
             guard let m = lim[g.id], m > 0 else { continue }
-            let rest = m - (used[g.id.uuidString] ?? 0)
-            if rest <= 0 { hits.append(g.id) }
-            else { events[FocusEvent.limit(g.id)] = event(g.selection, max(rest, 1)) }
+            let used = consumed(g.id)
+            state.base[g.id] = used
+            state.now[g.id] = used
+            let rest = m - used
+            if rest <= 0 { hits.append(g.id); continue }
+            events[FocusEvent.limit(g.id)] = event(g.selection, rest)
+            let step = max(5, rest / 12)
+            for p in stride(from: step, to: rest, by: step) { events[FocusEvent.progress(g.id, p)] = event(g.selection, p) }
         }
+        consumedState = state
         limitHits = hits
         defaults.set(Date.now.timeIntervalSince1970, forKey: restartKey)
         let center = DeviceActivityCenter()
@@ -327,7 +416,14 @@ enum FocusStore {
         let parts = event.rawValue.split(separator: "|").map(String.init)
         if parts.count == 3, parts[0] == "use", let m = Int(parts[2]) {
             recordUsage(key: parts[1], minutes: m)
+        } else if parts.count == 3, parts[0] == "prog", let id = UUID(uuidString: parts[1]), let m = Int(parts[2]) {
+            var c = consumedState
+            c.now[id] = max(c.now[id] ?? 0, (c.base[id] ?? 0) + m)
+            consumedState = c
         } else if parts.count == 2, parts[0] == "limit", let id = UUID(uuidString: parts[1]) {
+            var c = consumedState
+            c.now[id] = max(c.now[id] ?? 0, limits[id] ?? 0)
+            consumedState = c
             if !limitHits.contains(id) { limitHits = limitHits + [id] }
             reconcile()
         }

@@ -168,7 +168,11 @@ struct FocusSettingsView: View {
         } header: {
             Text("Groups")
         } footer: {
-            Text("The assistant can only see the group names, not which apps are in them.")
+            if focus.hasPending {
+                Text("Changes that unblock something apply at midnight. The assistant can only see the group names, not which apps are in them.")
+            } else {
+                Text("The assistant can only see the group names, not which apps are in them.")
+            }
         }
     }
 }

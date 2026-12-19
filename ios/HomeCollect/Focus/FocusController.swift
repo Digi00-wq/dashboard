@@ -15,7 +15,10 @@ final class FocusController: ObservableObject {
     static let shared = FocusController()
 
     @Published private(set) var authorized = false
-    @Published private(set) var groups: [FocusGroup] = FocusStore.groups
+    /// The groups as Diego wants them (UI). Blocking uses FocusStore.groups, which keeps removed
+    /// items until midnight (loophole guard, FocusStore.setGroups).
+    @Published private(set) var groups: [FocusGroup] = FocusStore.pendingGroups ?? FocusStore.groups
+    @Published private(set) var hasPending = FocusStore.pendingGroups != nil
     @Published private(set) var session: FocusSession? = FocusStore.session
     @Published var lastError: String?
     @Published private(set) var trackAll: FamilyActivitySelection = FocusStore.trackAll
@@ -55,18 +58,27 @@ final class FocusController: ObservableObject {
     // MARK: Groups
 
     func save(_ group: FocusGroup) {
-        if let i = groups.firstIndex(where: { $0.id == group.id }) { groups[i] = group }
-        else { groups.append(group) }
-        FocusStore.groups = groups
-        if session != nil { FocusStore.reconcile() } // running block picks up the change
-        restartDaily()
-        Task { await sync() }
+        var list = groups
+        if let i = list.firstIndex(where: { $0.id == group.id }) { list[i] = group }
+        else { list.append(group) }
+        apply(list)
     }
 
     func delete(at offsets: IndexSet) {
-        groups.remove(atOffsets: offsets)
-        FocusStore.groups = groups
-        if session != nil { FocusStore.reconcile() }
+        var list = groups
+        list.remove(atOffsets: offsets)
+        apply(list)
+    }
+
+    /// Additions now, removals at midnight. The used minutes stay credited (FocusStore.consumed),
+    /// so the restart of the monitoring gives no time back.
+    private func apply(_ list: [FocusGroup]) {
+        groups = list
+        hasPending = FocusStore.setGroups(list)
+        if hasPending {
+            lastError = String(localized: "Removed apps and websites stay blocked until midnight, then the change applies.")
+        }
+        FocusStore.reconcile()
         restartDaily()
         Task { await sync() }
     }
@@ -129,15 +141,23 @@ final class FocusController: ObservableObject {
         guard authorized, !syncing, let api = SyncEngine.shared.apiClient else { return }
         syncing = true
         defer { syncing = false }
-        var names = Dictionary(uniqueKeysWithValues: groups.map { ($0.id.uuidString, $0.name) })
+        let effective = FocusStore.groups
+        var names = Dictionary(uniqueKeysWithValues: effective.map { ($0.id.uuidString, $0.name) })
         for a in apps { names[a.key] = a.label }
         loadUsage()
-        let usage: [[String: Any]] = FocusStore.usage.compactMap { u in
+        var usage: [[String: Any]] = FocusStore.usage.compactMap { u in
             let label = u.key == FocusEvent.totalKey ? "Total" : names[u.key]
             guard let label else { return nil }
             return ["date": u.date, "label": label, "minutes": u.minutes]
         }
-        let body: [String: Any] = ["groups": groups.map(\.name), "usage": usage]
+        // Limited groups: the fine counter (survives restarts), so the server never shows less
+        // than what the block is based on.
+        let today = FocusStore.today()
+        for g in effective where (FocusStore.limits[g.id] ?? 0) > 0 {
+            let m = FocusStore.consumed(g.id)
+            if m > 0 { usage.append(["date": today, "label": g.name, "minutes": m]) }
+        }
+        let body: [String: Any] = ["groups": effective.map(\.name), "usage": usage]
         do {
             let data = try await api.send("api/focus/phone", method: "PUT",
                                           body: try JSONSerialization.data(withJSONObject: body))
@@ -146,7 +166,7 @@ final class FocusController: ObservableObject {
             limitNames = byName
             limitReason = doc["reason"] as? String ?? ""
             var ids: [UUID: Int] = [:]
-            for g in groups { if let m = byName[g.name] { ids[g.id] = m } }
+            for g in effective { if let m = byName[g.name] { ids[g.id] = m } }
             if ids != FocusStore.limits {
                 FocusStore.limits = ids
                 restartDaily()
@@ -159,7 +179,7 @@ final class FocusController: ObservableObject {
 
     // MARK: Session
 
-    var focusGroupIDs: [UUID] { groups.filter { $0.inFocus && !$0.isEmpty }.map(\.id) }
+    var focusGroupIDs: [UUID] { FocusStore.groups.filter { $0.inFocus && !$0.isEmpty }.map(\.id) }
 
     func startNow(minutes: Int, reason: String = "Fokus") {
         let ids = focusGroupIDs
@@ -204,7 +224,9 @@ final class FocusController: ObservableObject {
         authorized = AuthorizationCenter.shared.authorizationStatus == .approved
         FocusStore.reconcile()
         session = FocusStore.session
-        groups = FocusStore.groups
+        if FocusStore.applyPendingIfDue() { needsRestart = true } // yesterday's removals apply now
+        groups = FocusStore.pendingGroups ?? FocusStore.groups
+        hasPending = FocusStore.pendingGroups != nil
         apps = FocusStore.trackedApps
         loadUsage()
         if authorized && (needsRestart || !DeviceActivityCenter().activities.contains(.focusDaily)) {
