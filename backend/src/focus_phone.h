@@ -4,7 +4,8 @@
 // usage levels, and the daily limits the assistant hub sets per group. web.cpp routes:
 //   PUT /api/focus/phone  (iPhone, device key)  {"groups":[name..], "usage":[{date,label,minutes}..]}
 //   GET /api/focus/phone  (iPhone or hub)       -> {"groups","limits","usage","limitsUpdated","reason"}
-//   PUT /api/focus/limits (hub, HUB_APPROVAL_TOKEN) {"limits":{"Social":60,..}, "reason"}
+//   PUT /api/focus/limits (hub, HUB_APPROVAL_TOKEN) {"limits":{"Social":60,..}, "reason", "by",
+//        "replace"?} -> changes only the named groups (0 = remove), logged in "limitLog"
 //   PUT /api/focus/release (hub) {"reason"} -> group changes waiting for midnight apply now
 // The phone also reports every group change ("changes": [{t,group,action,added,removed,
 // addedNames,removedNames}] - names = labels from its tracked apps list), kept
@@ -124,22 +125,42 @@ public:
     return save(err);
   }
 
-  // From the hub. Replaces all limits; 0 / missing = no limit for that group.
+  // From the hub. Default: only the named groups change (0 = no limit for it), the others stay;
+  // "replace": true = the given set replaces all limits. No policy bounds (the assistant decides),
+  // only sanity: 0..100000 min. Every change is logged in "limitLog" (last 300):
+  // {t, group, old (null = none), new (0 = none), reason, by}.
   bool set_limits(const nlohmann::json &j, std::string &err) {
     std::lock_guard lock(m_);
     if (!j.contains("limits") || !j["limits"].is_object() || j["limits"].size() > 30) return fail(err, "limits");
-    nlohmann::json limits = nlohmann::json::object();
+    std::string reason = j.value("reason", ""), by = j.value("by", "");
+    if (reason.size() > 300 || by.size() > 40) return fail(err, "reason/by too long");
+    nlohmann::json old = doc_.contains("limits") && doc_["limits"].is_object() ? doc_["limits"]
+                                                                                 : nlohmann::json::object();
+    nlohmann::json limits = j.value("replace", false) ? nlohmann::json::object() : old;
     for (auto &[name, v] : j["limits"].items()) {
       if (!valid_name(name) || !v.is_number_integer()) return fail(err, "limit " + name);
       int m = v.get<int>();
-      if (m < 0 || m > 1440) return fail(err, "minutes " + name);
+      if (m < 0 || m > 100000) return fail(err, "minutes " + name);
       if (m > 0) limits[name] = m;
+      else limits.erase(name);
     }
-    std::string reason = j.value("reason", "");
-    if (reason.size() > 300) return fail(err, "reason too long");
+    if (!doc_.contains("limitLog") || !doc_["limitLog"].is_array()) doc_["limitLog"] = nlohmann::json::array();
+    auto &log = doc_["limitLog"];
+    int64_t t = now_ms();
+    std::set<std::string> names;
+    for (auto &[k, v] : old.items()) names.insert(k);
+    for (auto &[k, v] : limits.items()) names.insert(k);
+    for (auto &g : names) {
+      nlohmann::json o = old.contains(g) ? old[g] : nlohmann::json(nullptr);
+      int n = limits.contains(g) ? limits[g].get<int>() : 0;
+      if (!o.is_null() && o.get<int>() == n) continue;
+      if (o.is_null() && n == 0) continue;
+      log.push_back({{"t", t}, {"group", g}, {"old", o}, {"new", n}, {"reason", reason}, {"by", by}});
+    }
+    while (log.size() > 300) log.erase(log.begin());
     doc_["limits"] = limits;
     doc_["reason"] = reason;
-    doc_["limitsUpdated"] = now_ms();
+    doc_["limitsUpdated"] = t;
     return save(err);
   }
 
