@@ -157,11 +157,25 @@ final class FocusController: ObservableObject {
             let m = FocusStore.consumed(g.id)
             if m > 0 { usage.append(["date": today, "label": g.name, "minutes": m]) }
         }
-        let body: [String: Any] = ["groups": effective.map(\.name), "usage": usage]
+        let changes = FocusStore.groupChanges
+        var body: [String: Any] = ["groups": effective.map(\.name), "usage": usage]
+        if !changes.isEmpty {
+            body["changes"] = changes.map {
+                ["t": $0.t, "group": $0.group, "action": $0.action, "added": $0.added, "removed": $0.removed]
+            }
+        }
         do {
             let data = try await api.send("api/focus/phone", method: "PUT",
                                           body: try JSONSerialization.data(withJSONObject: body))
             let doc = (try JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            if !changes.isEmpty {  // uploaded; keep changes made meanwhile
+                FocusStore.groupChanges = Array(FocusStore.groupChanges.dropFirst(changes.count))
+            }
+            if let rel = doc["releaseAt"] as? Double, FocusStore.applyRelease(at: rel) {
+                groups = FocusStore.groups
+                hasPending = false
+                restartDaily()
+            }
             let byName = (doc["limits"] as? [String: Int]) ?? [:]
             limitNames = byName
             limitReason = doc["reason"] as? String ?? ""

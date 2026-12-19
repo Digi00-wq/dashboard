@@ -5,6 +5,9 @@
 //   PUT /api/focus/phone  (iPhone, device key)  {"groups":[name..], "usage":[{date,label,minutes}..]}
 //   GET /api/focus/phone  (iPhone or hub)       -> {"groups","limits","usage","limitsUpdated","reason"}
 //   PUT /api/focus/limits (hub, HUB_APPROVAL_TOKEN) {"limits":{"Social":60,..}, "reason"}
+//   PUT /api/focus/release (hub) {"reason"} -> group changes waiting for midnight apply now
+// The phone also reports every group change ("changes": [{t,group,action,added,removed}]), kept
+// as a log of the last 50 (so the assistant sees when apps are taken out of a group).
 // Usage comes from Screen Time threshold events, so `minutes` is a level reached (15, 30, 60, ...),
 // the highest one per day + label is kept, 21 days. Stored in DATA_DIR/focus_phone.json (0600).
 // Thread safe (web thread only today, but cheap to lock).
@@ -13,6 +16,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
@@ -76,7 +80,38 @@ public:
       }
       prune();
     }
+    if (j.contains("changes")) {
+      if (!j["changes"].is_array() || j["changes"].size() > 50) return fail(err, "changes");
+      if (!doc_.contains("changes") || !doc_["changes"].is_array()) doc_["changes"] = nlohmann::json::array();
+      auto &log = doc_["changes"];
+      for (auto &c : j["changes"]) {
+        if (!c.is_object() || !c.contains("t") || !c["t"].is_number_integer()) continue;
+        std::string group = c.value("group", ""), action = c.value("action", "");
+        if (!valid_name(group) || !valid_name(action)) continue;
+        int64_t t = c["t"].get<int64_t>();
+        bool dup = false;
+        for (auto &e : log)
+          if (e.value("t", int64_t{0}) == t && e.value("group", "") == group) dup = true;
+        if (dup) continue;
+        auto num = [&](const char *k) {
+          return c.contains(k) && c[k].is_number_integer() ? std::clamp(c[k].get<int>(), 0, 10000) : 0;
+        };
+        log.push_back({{"t", t}, {"group", group}, {"action", action},
+                       {"added", num("added")}, {"removed", num("removed")}});
+      }
+      while (log.size() > 50) log.erase(log.begin());
+    }
     doc_["phoneUpdated"] = now_ms();
+    return save(err);
+  }
+
+  // From the hub: lets waiting group changes apply now (the phone compares with its pending time).
+  bool release(const nlohmann::json &j, std::string &err) {
+    std::lock_guard lock(m_);
+    std::string reason = j.value("reason", "");
+    if (reason.size() > 300) return fail(err, "reason too long");
+    doc_["releaseAt"] = now_ms();
+    doc_["releaseReason"] = reason;
     return save(err);
   }
 

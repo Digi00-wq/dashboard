@@ -1789,6 +1789,22 @@ void WebServer::focus_routes() {
     });
   });
 
+  app_.put("/api/focus/release", [this, hub_ok](Res *res, uWS::HttpRequest *req) {
+    with_json_body(res, req, [this, hub_ok](Res *res, Req &r, json &j, std::shared_ptr<bool>) {
+      if (!hub_ok(r)) return send_error(res, 401, "unauthenticated");
+      std::string err;
+      if (!focus_phone_.release(j, err)) return send_error(res, 400, "invalid", {{"detail", err}});
+      std::string owner = bus_.status().value("owner", json::object()).value("user", cfg_.owner_user);
+      if (!owner.empty()) {
+        bool de = prefs_.get(owner).language != "en";
+        bus_.inbox.add(owner, de ? "Gruppen-Änderung freigegeben" : "Group change released",
+                       j.value("reason", ""), json{{"tag", "hub-focus"}, {"group", "hub"}});
+      }
+      std::cout << "[Focus] pending group changes released\n";
+      send_json(res, 200, focus_phone_.get());
+    });
+  });
+
   app_.put("/api/focus/limits", [this, hub_ok](Res *res, uWS::HttpRequest *req) {
     with_json_body(res, req, [this, hub_ok](Res *res, Req &r, json &j, std::shared_ptr<bool>) {
       if (!hub_ok(r)) return send_error(res, 401, "unauthenticated");

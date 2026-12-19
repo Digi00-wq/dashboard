@@ -240,13 +240,54 @@ enum FocusStore {
 
     // MARK: Group changes that loosen a block wait until midnight
 
-    private struct Pending: Codable { var date: String; var groups: [FocusGroup] }
+    private struct Pending: Codable { var date: String; var at: Double?; var groups: [FocusGroup] }
+
+    /// One group change, reported to the server (assistant sees it). Counts only: iOS never
+    /// tells us which apps they are.
+    struct GroupChange: Codable {
+        var t: Int64        // Unix ms
+        var group: String
+        var action: String  // created | deleted | apps | renamed | focus-off | focus-on
+        var added = 0
+        var removed = 0
+    }
+
+    private static let changesKey = "focus.changes"
+
+    /// Not yet uploaded changes.
+    static var groupChanges: [GroupChange] {
+        get { decode(changesKey) ?? [] }
+        set { encode(Array(newValue.suffix(50)), changesKey) }
+    }
+
+    private static func describeChanges(from old: [FocusGroup], to new: [FocusGroup]) -> [GroupChange] {
+        let t = Int64(Date.now.timeIntervalSince1970 * 1000)
+        var out: [GroupChange] = []
+        func count(_ s: FamilyActivitySelection) -> (Set<ApplicationToken>, Set<ActivityCategoryToken>, Set<WebDomainToken>) {
+            (s.applicationTokens, s.categoryTokens, s.webDomainTokens)
+        }
+        for n in new {
+            guard let o = old.first(where: { $0.id == n.id }) else {
+                out.append(GroupChange(t: t, group: n.name, action: "created", added: n.itemCount)); continue
+            }
+            let (oa, oc, ow) = count(o.selection), (na, nc, nw) = count(n.selection)
+            let added = na.subtracting(oa).count + nc.subtracting(oc).count + nw.subtracting(ow).count
+            let removed = oa.subtracting(na).count + oc.subtracting(nc).count + ow.subtracting(nw).count
+            if added + removed > 0 { out.append(GroupChange(t: t, group: n.name, action: "apps", added: added, removed: removed)) }
+            if o.name != n.name { out.append(GroupChange(t: t, group: n.name, action: "renamed")) }
+            if o.inFocus != n.inFocus { out.append(GroupChange(t: t, group: n.name, action: n.inFocus ? "focus-on" : "focus-off")) }
+        }
+        for o in old where !new.contains(where: { $0.id == o.id }) {
+            out.append(GroupChange(t: t, group: o.name, action: "deleted", removed: o.itemCount))
+        }
+        return out
+    }
 
     /// What Diego wants (applied at the first app start after midnight), nil = nothing waiting.
     static var pendingGroups: [FocusGroup]? {
         get { (decode(pendingKey) as Pending?)?.groups }
         set {
-            if let newValue { encode(Pending(date: today(), groups: newValue), pendingKey) }
+            if let newValue { encode(Pending(date: today(), at: Date.now.timeIntervalSince1970 * 1000, groups: newValue), pendingKey) }
             else { defaults.removeObject(forKey: pendingKey) }
         }
     }
@@ -257,6 +298,7 @@ enum FocusStore {
     @discardableResult
     static func setGroups(_ wanted: [FocusGroup]) -> Bool {
         let current = groups
+        groupChanges = groupChanges + describeChanges(from: pendingGroups ?? current, to: wanted)
         var effective: [FocusGroup] = []
         var loosens = false
         for w in wanted {
@@ -281,6 +323,14 @@ enum FocusStore {
         groups = effective
         pendingGroups = loosens ? wanted : nil
         return loosens
+    }
+
+    /// The assistant released waiting changes (server releaseAt, Unix ms) after they were made.
+    static func applyRelease(at releaseAt: Double) -> Bool {
+        guard let p: Pending = decode(pendingKey), let at = p.at, releaseAt > at else { return false }
+        groups = p.groups
+        defaults.removeObject(forKey: pendingKey)
+        return true
     }
 
     /// App start: a waiting change from an earlier day is applied. Returns true if it did.
