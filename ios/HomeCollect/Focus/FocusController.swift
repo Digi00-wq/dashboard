@@ -161,7 +161,8 @@ final class FocusController: ObservableObject {
         var body: [String: Any] = ["groups": effective.map(\.name), "usage": usage]
         if !changes.isEmpty {
             body["changes"] = changes.map {
-                ["t": $0.t, "group": $0.group, "action": $0.action, "added": $0.added, "removed": $0.removed]
+                ["t": $0.t, "group": $0.group, "action": $0.action, "added": $0.added, "removed": $0.removed,
+                 "addedNames": $0.addedNames, "removedNames": $0.removedNames]
             }
         }
         do {

@@ -6,7 +6,8 @@
 //   GET /api/focus/phone  (iPhone or hub)       -> {"groups","limits","usage","limitsUpdated","reason"}
 //   PUT /api/focus/limits (hub, HUB_APPROVAL_TOKEN) {"limits":{"Social":60,..}, "reason"}
 //   PUT /api/focus/release (hub) {"reason"} -> group changes waiting for midnight apply now
-// The phone also reports every group change ("changes": [{t,group,action,added,removed}]), kept
+// The phone also reports every group change ("changes": [{t,group,action,added,removed,
+// addedNames,removedNames}] - names = labels from its tracked apps list), kept
 // as a log of the last 50 (so the assistant sees when apps are taken out of a group).
 // Usage comes from Screen Time threshold events, so `minutes` is a level reached (15, 30, 60, ...),
 // the highest one per day + label is kept, 21 days. Stored in DATA_DIR/focus_phone.json (0600).
@@ -96,8 +97,16 @@ public:
         auto num = [&](const char *k) {
           return c.contains(k) && c[k].is_number_integer() ? std::clamp(c[k].get<int>(), 0, 10000) : 0;
         };
+        auto names = [&](const char *k) {
+          nlohmann::json out = nlohmann::json::array();
+          if (c.contains(k) && c[k].is_array())
+            for (auto &n : c[k])
+              if (n.is_string() && valid_name(n.get<std::string>()) && out.size() < 20) out.push_back(n);
+          return out;
+        };
         log.push_back({{"t", t}, {"group", group}, {"action", action},
-                       {"added", num("added")}, {"removed", num("removed")}});
+                       {"added", num("added")}, {"removed", num("removed")},
+                       {"addedNames", names("addedNames")}, {"removedNames", names("removedNames")}});
       }
       while (log.size() > 50) log.erase(log.begin());
     }

@@ -250,6 +250,10 @@ enum FocusStore {
         var action: String  // created | deleted | apps | renamed | focus-off | focus-on
         var added = 0
         var removed = 0
+        /// Labels of the changed apps/sites found in "Tracked apps" ("App 12" or the typed name);
+        /// the hub maps "App 12" to the real name. Categories and untracked items only count.
+        var addedNames: [String] = []
+        var removedNames: [String] = []
     }
 
     private static let changesKey = "focus.changes"
@@ -258,6 +262,14 @@ enum FocusStore {
     static var groupChanges: [GroupChange] {
         get { decode(changesKey) ?? [] }
         set { encode(Array(newValue.suffix(50)), changesKey) }
+    }
+
+    private static func labels(_ apps: Set<ApplicationToken>, _ webs: Set<WebDomainToken>) -> [String] {
+        let tracked = trackedApps
+        let names = tracked.filter { a in
+            (a.app.map { apps.contains($0) } ?? false) || (a.web.map { webs.contains($0) } ?? false)
+        }.map(\.label)
+        return Array(names.prefix(20))
     }
 
     private static func describeChanges(from old: [FocusGroup], to new: [FocusGroup]) -> [GroupChange] {
@@ -273,7 +285,11 @@ enum FocusStore {
             let (oa, oc, ow) = count(o.selection), (na, nc, nw) = count(n.selection)
             let added = na.subtracting(oa).count + nc.subtracting(oc).count + nw.subtracting(ow).count
             let removed = oa.subtracting(na).count + oc.subtracting(nc).count + ow.subtracting(nw).count
-            if added + removed > 0 { out.append(GroupChange(t: t, group: n.name, action: "apps", added: added, removed: removed)) }
+            if added + removed > 0 {
+                out.append(GroupChange(t: t, group: n.name, action: "apps", added: added, removed: removed,
+                                       addedNames: labels(na.subtracting(oa), nw.subtracting(ow)),
+                                       removedNames: labels(oa.subtracting(na), ow.subtracting(nw))))
+            }
             if o.name != n.name { out.append(GroupChange(t: t, group: n.name, action: "renamed")) }
             if o.inFocus != n.inFocus { out.append(GroupChange(t: t, group: n.name, action: n.inFocus ? "focus-on" : "focus-off")) }
         }
